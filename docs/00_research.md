@@ -197,6 +197,6 @@ Content Manager 実装（`gro-ove/actools` の `IniFile.cs` / `LutDataFile.cs`�
 5. **CI アクション・テスト補助パッケージ実測値（2026-12-02 確認）**
    - `actions/checkout`: 最新タグ `v7.0.1`（メジャー `v7`、`github.com/actions/checkout/releases`）
    - `actions/setup-node`: 最新タグ `v7.1.0`（メジャー `v7`、v5.0.0 で node24 移行済み、`github.com/actions/setup-node/releases`）
-   - `@types/react-dom`: `19.3.0`、`@types/node`: `26.6.11`、`fake-indexeddb`: `6.2.8`（`engines.node: >=18`）（出典: `registry.npmjs.org/<pkg>/latest`）
+   - `@types/react-dom`: `19.3.0`、`@types/node`: `26.6.11`、`fake-indexeddb`: `6.2.8`（`engines.node: >=18`）、`@testing-library/dom`: `10.4.2`（`engines.node: >=18`, `peerDependencies` なし）（出典: `registry.npmjs.org/<pkg>/latest`）
 
 

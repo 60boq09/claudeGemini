@@ -1,8 +1,8 @@
 # Phase 2 基本設計・詳細設計書 (`docs/02_design.md`)
 
 - **作成日**: 2026-12-02（改訂: ラウンド 3 M1〜M6 ＋詳細指摘 1〜9 すべて反映済み）
-- **ステータス**: ユーザー承認待ち（Claude Opus 5.5 ラウンド 3 完了・全必須修正反映済み）
-- **参照ドキュメント**: `docs/00_research.md`, `docs/01_requirements.md`（承認済み・整合改訂 5 点は Phase 2 承認時にあわせてユーザー再確認予定）
+- **ステータス**: ユーザー承認済み（2026-12-02）
+- **参照ドキュメント**: `docs/00_research.md`, `docs/01_requirements.md`（承認済み・整合改訂 5 点も承認済み）
 
 ---
 
@@ -60,7 +60,7 @@ flowchart TB
 | ビルド | `vite`, `@vitejs/plugin-react` | `^8.4.0`, `^6.3.0` | Node 26 LTS 対応 |
 | CSS | `tailwindcss`, `@tailwindcss/vite` | `^4.3.5` | システムフォント（Yu Gothic UI / Hiragino Sans / Meiryo）使用・外部 CDN 禁止 |
 | 型チェック | `typescript`, `@types/react`, `@types/react-dom`, `@types/node` | `^7.0.2`, `^19.3.3`, `^19.3.0`, `^26.6.11` | `app` / `test` / `node` 3 分割 tsconfig。万一 TS 7 互換問題時は `typescript@6.0.3` へフォールバック |
-| テスト | `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/dom`, `fake-indexeddb` | `^5.1.2`, `^31.0.1`, `^16.3.3`, `^10.0.0`（※Phase 3 着手時に最新実測）, `^6.2.8` | Vitest 5 `test.projects` で `core (node)` と `dom (jsdom + fake-indexeddb)` を明示分離 |
+| テスト | `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/dom`, `fake-indexeddb` | `^5.1.2`, `^31.0.1`, `^16.3.3`, `^10.4.2`, `^6.2.8` | Vitest 5 `test.projects` で `core (node)` と `dom (jsdom + fake-indexeddb)` を明示分離 |
 
 ### 1.3 NFR-01（外部通信ゼロ）・`file://` 案内・tsconfig・CI 設計
 - **本番 CSP（`<head>` 先頭注入・`blob:` Worker 不要・`modulePreload.polyfill: false`）**:
@@ -79,8 +79,11 @@ flowchart TB
   - `tsconfig.app.json`: `target: "ES2022"`, `lib: ["ES2022", "DOM", "DOM.Iterable"]`, `module: "ESNext"`, `moduleResolution: "bundler"`, `jsx: "react-jsx"`, `strict: true`, `isolatedModules: true`, `verbatimModuleSyntax: true`, `noEmit: true`, `types: ["vite/client"]`, `include: ["src"]`, `exclude: ["src/__tests__"]`
   - `tsconfig.test.json`: `target: "ES2022"`, `lib: ["ES2022", "DOM", "DOM.Iterable"]`, `module: "ESNext"`, `moduleResolution: "bundler"`, `jsx: "react-jsx"`, `strict: true`, `isolatedModules: true`, `verbatimModuleSyntax: true`, `noEmit: true`, `types: ["node", "vite/client"]`（TS 7 `noUncheckedSideEffectImports` による CSS import エラー防止）, `include: ["src"]`
   - `tsconfig.node.json`: `target: "ES2022"`, `lib: ["ES2023"]`, `module: "ESNext"`, `moduleResolution: "bundler"`, `strict: true`, `isolatedModules: true`, `verbatimModuleSyntax: true`, `noEmit: true`, `types: ["node"]`, `include: ["vite.config.ts"]`
-- **Vitest 5 環境分離（`vite.config.ts` `test.projects`）**:
-  - Vitest 5 では `environmentMatchGlobs` ではなく `test.projects` を使用し、① `{ test: { name: 'core', environment: 'node', include: ['src/__tests__/*.test.ts'], exclude: ['src/__tests__/{folderWalk,idb,tabSync}.test.ts'] } }` と ② `{ test: { name: 'dom', environment: 'jsdom', setupFiles: ['fake-indexeddb/auto'], include: ['src/__tests__/{folderWalk,idb,tabSync}.test.ts', 'src/__tests__/*.test.tsx'] } }` の 2 プロジェクトに明示分離する。
+- **Vitest 5 環境分離（`vite.config.ts` `test.projects`・`*.dom.test.ts` 規約統一）**:
+  - Vitest 5 では `test.projects` を使用し、ファイル命名規約（`*.dom.test.ts` / `*.test.tsx`）で 2 プロジェクトに厳密分離する：
+    - ① `{ extends: true, test: { name: 'core', environment: 'node', include: ['src/__tests__/*.test.ts'], exclude: ['src/__tests__/*.dom.test.ts'] } }`
+    - ② `{ extends: true, test: { name: 'dom', environment: 'jsdom', setupFiles: ['fake-indexeddb/auto', 'src/__tests__/setupDom.ts'], include: ['src/__tests__/*.dom.test.ts', 'src/__tests__/*.test.tsx'] } }`
+  - ※Node 26 の組み込み `localStorage` と jsdom が衝突した場合は `dom` プロジェクトへ `execArgv: ['--no-experimental-webstorage']` を設定する。
 - **GitHub Pages CI（`.nvmrc` = `26` + `.github/workflows/deploy.yml`）**:
   - `permissions: { contents: read, pages: write, id-token: write }`
   - `concurrency: { group: 'pages', cancel-in-progress: false }`（公式スターター準拠：進行中デプロイを中断しない）
@@ -92,33 +95,17 @@ flowchart TB
 
 ## 2. ディレクトリ・モジュール構成とテスト一覧
 
-- `src/core/`: 純粋 TypeScript（`types.ts`, `codec.ts`, `iniPatcher.ts`, `lutPatcher.ts`, `schema.ts`, `diff.ts`, `physics.ts`, `validator.ts`, `setupChecker.ts`, `zipDirectory.ts`, `archive.ts`, `hash.ts`, `snapshot.ts`, `preset.ts`）
-- `src/storage/`: `idb.ts`, `tabSync.ts`
-- `src/state/`: `workspaceReducer.ts`, `WorkspaceContext.tsx`
+- `src/core/`: 純粋 TypeScript（`types.ts`（他モジュールを import しない末端型定義・`DiffEntry` 含む）, `codec.ts`, `paths.ts`（共通パス正規化・検証）, `hash.ts`, `iniPatcher.ts`, `lutPatcher.ts`, `schema.ts`（UI⇄ファイル変換・No-Op 判定含む）, `physics.ts`, `chartGeometry.ts`（SVG グラフ座標・スケール計算）, `validator.ts`（外部 `.lut` 参照存在・大小文字ずれ検査含む）, `setupChecker.ts`, `patchApplier.ts`（`applyFilePatches` 統合適用＋自己検証）, `diff.ts`, `zipDirectory.ts`, `archive.ts`, `snapshot.ts`, `preset.ts`）
+- `src/storage/`: `idb.ts`, `tabSync.ts`, `persistence.ts`（React 非依存の永続化コントローラ：タイマー・CAS・状態遷移表）
+- `src/state/`: `workspaceReducer.ts`, `WorkspaceContext.tsx`（薄い React 接続層）
 - `src/components/`: `layout/` (`Header`, `TabNav`, `Banners`), `common/` (`ParamField`, `Vector3Field`, `ImportDropZone`, `ConfirmModal`), `charts/` (`CgSideViewSvg`, `WishboneFrontViewSvg`, `PowerCurveSvg`, `ShiftChartSvg`), `tabs/` (`BodyTab`, `SuspensionTab`, `PowertrainTab`, `TyreBrakeTab`, `ReviewExportTab`), `modals/` (`LutPasteModal`, `SnapshotModal`)
-- `src/__tests__/`:
-  - **Node 環境テスト（`environment: 'node'`）**:
-    1. `codec.test.ts`（二重 BOM・NUL 拒否・CP932 生バイト `表=95 5C`/`ソ=83 5C`/`ポ=83 7C`・`spliceBytes` 優先順位＆非 ASCII 拒否）
-    2. `iniPatcher.test.ts`（コメント先行 `FOO ;old=1`・重複セクション全置換・先頭セクション前キー無視・空値 `KEY= ;c`・ベクトル成分パッチ・科学表記桁数・ギア増減/末尾改行なし削除/重複行削除/欠番ガード/自己検証）
-    3. `lutPatcher.test.ts`（`LutDataFile` 準拠パース・行パッチ・`preamble`/`postamble` 保持・駆動損失非破壊変換・`row-patch→reconstruct` 統合・No-Op・Excel 貼付パーサ `1,500`・ヘッダ/途中非数値エラー）
-    4. `schema.test.ts`（全 `ParamDef` の `toUi`/`toFile` 往復・桁数・動的セクション解決・`isEnabled` 述語）
-    5. `diff.test.ts`（INI 差分・`COUNT` 差分・ギア行追加/削除/例外フラグ・LUT 再構成並列テーブル差分・CP932 プレビュー）
-    6. `zipDirectory.test.ts`（CD/LFH 不一致・ZIP64・bit3・暗号化・ZIP スリップ・範囲重複ボム・CRC32 破損・CP437 表・Extra `0x7075`・NFD 保持・親 `Icon\r` 許容 vs `data` 内拒否・`__proto__` ファイル名）
-    7. `archive.test.ts`（4 KB チャンク ZIP ボム中断・親 100MB `.kn5` 非読込スキップ・Windows `\` 区切り ZIP・出力ファイル名サニタイズ・書き出し前自己検証）
-    8. `hash.test.ts`（UTF-8 バイト順ソート・NFC 正規化・uint64BE・フォルダ読込と ZIP 読込の `baseHash` 完全一致）
-    9. `physics.test.ts`（慣性往復・三角不等式・固有振動数・バンプ/リバウンド別減衰比・ヒーブ参考値・再現性グリップ同期＆カウンター例 `0.95 / 1.234 × 1.013`・**ランダム倍率 M 10,000 回試行で常に `synced` 維持**）
-    10. `validator.test.ts`（`user-edit` vs `base-data`・キー間横断・LUT `x` 列のみ重複判定・ASCII→非 ASCII 警告）
-    11. `setupChecker.test.ts`（`SHOW_CLICKS !== 0` 自動スキップ・`MIN`/`MAX` 欠落・デコード不可スキップ・LF/RF 展開・`epsilon=1e-6`・変更前後分離）
-    12. `snapshot.test.ts`（`__proto__` 拒否・1 MB 上限・ホワイトリスト外キー隔離・**回帰テスト：vector3 パッチ＋200 行 LUT 受理**・`baseHash` / `fileHashes` 不一致・二重控除ガード）
-    13. `roundtrip.test.ts`（匿名化 41 ファイル無編集 100% バイト一致・1 キー編集 1 行差分・NFR-04 性能スモークテスト：ローカル `< 1000ms`、CI 共有ランナー環境 `process.env.CI` では `< 3000ms` へ閾値緩和）
-    14. `workspaceReducer.test.ts`（`dirtySource`・ギア復元＆`k>count` パッチ破棄・駆動損失取消・グリップリセット再同期）
-  - **jsdom 環境テスト（`environment: 'jsdom'` + `fake-indexeddb/auto`）**:
-    15. `folderWalk.test.ts`（`readEntries` 100 件分割ループ・深さ 16 上限・`File.size` 事前 50MB/500 件上限・単体 `data.acd` / `car.ini` 拒否）
-    16. `idb.test.ts`（CAS 競合・単一 TX ベース置換・`onversionchange`・既定 OFF 時 DB 未作成・**削除と自動保存待機の競合で DB 復活しないこと**・`oldVersion === 0` 消失通知・`QuotaExceededError` フォールバック）
-    17. `tabSync.test.ts`（`CLEAR_ALL` / `STORAGE_DISCARDED` / `PERSIST_MODE_CHANGED`（別車両不一致時の確認ガード含む） / `SAVED_REVISION` / `BASE_REPLACED`）
-    18. `uiAcceptance.test.tsx`（AC-03-1 モード切替での値保持・AC-05-1 編集エラー時のダウンロードボタン無効化・元データ異常時の書出許容）
+- `src/__tests__/`（全 26 テストファイル＋`setupDom.ts`＋フィクスチャ 3 本。※詳細は `docs/03_plan.md` §2〜§4 と完全同期）:
+  - **Node 環境テスト（`core` プロジェクト、`*.test.ts` 20 本 ※うち `localRealZip.test.ts` は環境変数指定時のみ実行）**:
+    `smoke.core`, `codec`, `paths`, `hash`, `iniPatcher`, `lutPatcher`, `schema`, `physics`, `chartGeometry`, `validator`, `setupChecker`, `patchApplier`, `diff`, `snapshot`, `preset`, `zipDirectory`, `archive`, `roundtrip`, `workspaceReducer`, `localRealZip`
+  - **jsdom 環境テスト（`dom` プロジェクト、`*.dom.test.ts` / `*.test.tsx` 6 本）**:
+    `smoke.dom`, `folderWalk.dom`, `idb.dom`, `tabSync.dom`, `persistence.dom`, `uiAcceptance`
   - **ビルド後検証スクリプト（`scripts/verify-dist.mjs` / `npm run verify:dist`）**:
-    19. `dist/index.html` に `<meta http-equiv="Content-Security-Policy">` が先頭存在し、外部 URL（`http://`, `https://`）参照が 0 件であることを検証。
+    HTML / CSS / JS 種別ごとの外部通信 0 件検査および `<head>` 先頭 CSP 存在検証。
 
 ---
 
@@ -223,7 +210,7 @@ export interface ParamDef {
 }
 ```
 
-### 3.2 Diff モデル（`src/core/diff.ts`）
+### 3.2 Diff モデル（`src/core/types.ts` 定義・`src/core/diff.ts` から再エクスポート）
 ```ts
 export type DiffEntry =
   | {
@@ -420,7 +407,7 @@ export type DiffEntry =
 |---|---|---|
 | `CLEAR_ALL`（全消去ボタン） | 待機タイマー破棄 → `db.close()` → `persistenceMode = 'off'` → **メモリ状態・パッチ・スナップショット一覧を初期プリセットへ全クリア**＋通知 | 待機タイマー破棄 → `db.close()` → `persistenceMode = 'off'` → **メモリ状態・パッチ・スナップショット一覧を初期プリセットへ全クリア**＋通知 |
 | `STORAGE_DISCARDED`（ON→OFF 消去あり） | 待機タイマー破棄 → `db.close()` → `persistenceMode = 'off'`（**メモリ上の編集中作業は保持**、`beforeunload` 有効化＋通知） | `db.close()` → `persistenceMode = 'off'`（メモリ作業保持＋過去データバッジ消去） |
-| `PERSIST_MODE_CHANGED`（`newMode`, `baseHash?`） | `newMode !== 'on'` なら待機タイマー破棄、`persistenceMode = newMode` に同期 | `newMode !== 'on'` はそのまま同期。**`newMode === 'on'` の場合は自タブの `dataset.baseHash` と DB 側 `baseHash` を比較し、一致時のみ `'on'` へ同期。不一致時は自動有効化せず、2 択バナー（「このタブの車両で DB を上書きして ON」／「このタブは OFF のまま続行」）を表示**（別車両への誤パッチ書込防止） |
+| `PERSIST_MODE_CHANGED`（`newMode`, `baseHash?`, `revision?`） | `newMode !== 'on'` なら待機タイマー破棄、`persistenceMode = newMode` に同期 | `newMode !== 'on'` はそのまま同期。**`newMode === 'on'` の場合は自タブの `dataset.baseHash` と DB 側 `baseHash` を比較し、① 一致かつ自タブに未保存編集および DB パッチとの差分がない場合のみ `'on'` へ同期（メモリ内スナップショットも DB へ統合）、② 同一車両でも自タブに未保存編集または差分がある場合は自動 ON 化せず `autosave` 競合（3 択バナー）を表示、③ 別車両（ハッシュ不一致）時は自動有効化せず 2 択バナー（「このタブの車両で DB を上書きして ON」／「このタブは OFF のまま続行」、CAS `revision` 保持）を表示**（無確認上書き・別車両への誤パッチ書込防止） |
 | `SAVED_REVISION`（`revision`, `baseHash`） | `revision > myRevision` なら待機タイマー破棄 → `syncConflict` バナー表示（自動保存停止） | 無視（メモリ運用中） |
 | `BASE_REPLACED`（`revision`, `baseHash`） | 待機タイマー破棄 → `syncConflict`（別車両に置換された旨）バナー表示（自動保存停止） | 無視（メモリ運用中） |
 
