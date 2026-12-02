@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Yu Gothic UI', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', system-ui, -apple-system, sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace;
+  }
+}
+
+input[type='range'].param-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  outline: none;
+  transition: background 150ms ease;
+}
+
+input[type='range'].param-slider:hover {
+  background: #cbd5e1;
+}
+
+input[type='range'].param-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input[type='range'].param-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+input[type='range'].param-slider::-webkit-slider-thumb:hover {
+  background: #1d4ed8;
+  transform: scale(1.08);
+}
+
+input[type='range'].param-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  cursor: pointer;
+}
