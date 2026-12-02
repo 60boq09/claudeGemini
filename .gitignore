@@ -72,3 +72,8 @@ venv/
 
 # AI assistant files
 GEMINI.md
+
+# Local vehicle archives & scratch data (prevent committing proprietary team data)
+*.zip
+local-data/
+

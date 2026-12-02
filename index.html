@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FSAE × Assetto Corsa 車両パラメータエディタ</title>
+    <style>
+      #boot-fallback {
+        opacity: 0;
+        pointer-events: none;
+        animation: boot-fallback-reveal 0.25s ease-out 1.5s forwards;
+        max-width: 640px;
+        margin: 48px auto;
+        padding: 24px;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Yu Gothic UI', 'Hiragino Sans', 'Meiryo', system-ui, sans-serif;
+        line-height: 1.7;
+      }
+      @keyframes boot-fallback-reveal {
+        to {
+          opacity: 1;
+          pointer-events: auto;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div id="boot-fallback" role="alert">
+      <h1 style="margin: 0 0 8px; font-size: 18px; font-weight: 700;">
+        アプリを起動できませんでした
+      </h1>
+      <p style="margin: 0 0 8px; font-size: 14px;">
+        このアプリは Web サーバー（GitHub Pages 等の HTTPS 環境、またはローカル開発サーバーの
+        <code>localhost</code>）経由で開く必要があります。
+      </p>
+      <p style="margin: 0; font-size: 13px; color: #475569;">
+        HTML ファイルをエクスプローラから直接ダブルクリック（<code>file://</code>）してもブラウザのセキュリティ制約により動作しません。
+      </p>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
