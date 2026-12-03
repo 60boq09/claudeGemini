@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { FolderOpen, FileArchive, Upload, X } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { FileArchive, FolderOpen, Upload, X } from 'lucide-react';
 import type { WebkitFileSystemEntry } from '../../core/archive';
-import { useWorkspaceActions, useWorkspaceDerived, useWorkspaceState } from '../../state/WorkspaceContext';
+import {
+  useWorkspaceActions,
+  useWorkspaceDerived,
+  useWorkspaceState,
+} from '../../state/WorkspaceContext';
 import { ConfirmModal } from './ConfirmModal';
 
 export interface ImportDropZoneProps {
@@ -19,6 +23,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   const state = useWorkspaceState();
   const derived = useWorkspaceDerived();
   const actions = useWorkspaceActions();
+  const titleId = useId();
 
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -26,18 +31,23 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
 
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open || pendingLoad !== null) return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, pendingLoad, onClose]);
+  }, [open, pendingLoad]);
 
   if (!open) return null;
 
@@ -63,7 +73,6 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   };
 
   const requestLoad = (task: PendingLoad) => {
-    // AC-01-3: Prompt confirmation before overwriting unsaved edits
     if (derived.hasChanges) {
       setPendingLoad(task);
       return;
@@ -102,23 +111,23 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   return (
     <>
       <div
-        className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4"
+        className="fixed inset-0 z-40 flex items-center justify-center bg-[#1f2328]/45 p-4"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="import-modal-title"
+        aria-labelledby={titleId}
       >
-        <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <h2 id="import-modal-title" className="text-base font-bold text-slate-900">
+        <div className="w-full max-w-xl rounded-[6px] border border-[var(--wb-border)] bg-[var(--wb-surface)] shadow-lg">
+          <div className="flex items-center justify-between border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-t-[5px]">
+            <h2 id={titleId} className="text-sm font-bold text-[var(--wb-text)]">
               車両データの読み込み（data フォルダ / .zip）
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              className="wb-btn-ghost inline-flex h-7 w-7 min-h-0 items-center justify-center p-0"
               aria-label="閉じる"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -130,19 +139,21 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
-              className={`rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+              className={`rounded-[4px] border-2 border-dashed p-6 text-center transition-colors ${
                 dragging
-                  ? 'border-indigo-500 bg-indigo-50'
-                  : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+                  ? 'border-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]'
+                  : 'border-[var(--wb-border-strong)] bg-[var(--wb-surface-subtle)]'
               }`}
             >
-              <Upload className="mx-auto h-9 w-9 text-indigo-600" />
-              <p className="mt-2 text-sm font-semibold text-slate-900">
-                展開済み <code className="rounded bg-slate-200 px-1">data</code> フォルダ、車両フォルダ、または{' '}
-                <code className="rounded bg-slate-200 px-1">.zip</code> をドラッグ＆ドロップ
+              <Upload
+                className="mx-auto h-7 w-7 text-[var(--wb-accent)]"
+                aria-hidden="true"
+              />
+              <p className="mt-2.5 text-sm font-semibold text-[var(--wb-text)]">
+                展開済み <code>data</code> フォルダ、車両フォルダ、または <code>.zip</code> をここへドロップ
               </p>
-              <p className="mt-1 text-xs text-slate-600">
-                全処理はブラウザ内で完結し、外部サーバーへ一切送信されません。親フォルダ内の大きな 3D モデル (.kn5) は読み込まずにスキップします。
+              <p className="mx-auto mt-1 max-w-[54ch] text-xs leading-relaxed text-[var(--wb-text-secondary)]">
+                処理はすべてお使いのブラウザ内で完結します。親フォルダ内の大きな 3D モデル (.kn5) は読み込まずに自動でスキップします。
               </p>
 
               <div className="mt-4 flex flex-wrap justify-center gap-2.5">
@@ -150,18 +161,18 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
                   type="button"
                   disabled={loading}
                   onClick={() => folderInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="wb-btn-primary inline-flex items-center gap-1.5 px-4 text-sm"
                 >
-                  <FolderOpen className="h-4 w-4" />
-                  data フォルダを選択
+                  <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                  {loading ? '読み込み中...' : 'data フォルダを選択'}
                 </button>
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => zipInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                  className="wb-btn-secondary inline-flex items-center gap-1.5 px-4 text-sm"
                 >
-                  <FileArchive className="h-4 w-4" />
+                  <FileArchive className="h-4 w-4" aria-hidden="true" />
                   .zip ファイルを選択
                 </button>
               </div>
@@ -200,35 +211,37 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
             {state.loadError && (
               <div
                 role="alert"
-                className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+                className="rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--wb-text)]"
               >
-                <p className="font-semibold">読み込みエラー</p>
+                <p className="font-bold text-[var(--wb-danger)]">読み込みエラー</p>
                 <p className="mt-0.5">{state.loadError}</p>
               </div>
             )}
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 space-y-1">
-              <p className="font-semibold text-slate-800">data.acd しかない場合</p>
-              <p>
+            <details className="wb-disclosure rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--wb-text-secondary)]">
+              <summary className="font-semibold text-[var(--wb-text)]">
+                フォルダ内に data.acd しかない場合の手順
+              </summary>
+              <p className="mt-1.5 leading-relaxed">
                 Assetto Corsa の暗号化アーカイブ <code>data.acd</code> は直接開けません。Content Manager
                 で開発者モードを有効にし、車両画面の「Unpack Data」を実行して生成された <code>data</code>{' '}
                 フォルダを読み込んでください。
               </p>
-            </div>
+            </details>
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--wb-border-subtle)] pt-3">
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => requestLoad({ kind: 'preset' })}
-                className="text-xs font-medium text-indigo-700 hover:underline"
+                className="text-xs font-medium text-[var(--wb-accent)] underline underline-offset-2 hover:text-[var(--wb-accent-hover)]"
               >
                 試用サンプル車両（FSAE ICV 架空データ）を読み込む
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="wb-btn-secondary px-3.5 text-sm"
               >
                 閉じる
               </button>
@@ -250,7 +263,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
         onCancel={() => setPendingLoad(null)}
       >
         <p>
-          現在 <strong>{derived.changeCount} 件</strong> の未書き出しの変更があります。新しい車両データを読み込むと、現在の変更内容は破棄されます。
+          現在 <strong className="tabular-nums">{derived.changeCount} 件</strong> の未書き出しの変更があります。新しい車両データを読み込むと、現在の変更内容は破棄されます。
         </p>
       </ConfirmModal>
     </>

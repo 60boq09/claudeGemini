@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { HelpCircle, RotateCcw } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertCircle, AlertTriangle, HelpCircle, RotateCcw } from 'lucide-react';
 import { parseStrictNumber } from '../../core/codec';
 import {
   convertUiInputToFilePatch,
@@ -21,6 +21,8 @@ export function Vector3Field({ def }: Vector3FieldProps) {
   const derived = useWorkspaceDerived();
   const dispatch = useWorkspaceDispatch();
   const [showHelp, setShowHelp] = useState(false);
+  const issuesId = useId();
+  const isDetail = state.editMode === 'detail';
 
   const ctx: ParamContext = {
     parsedInis: state.parsedInis,
@@ -60,14 +62,14 @@ export function Vector3Field({ def }: Vector3FieldProps) {
 
   if (disabled || !span?.vectorParts) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-slate-100/80 p-3 opacity-80">
-        <div className="flex items-center gap-1.5">
-          <span className="text-sm font-medium text-slate-600">{def.labelJa}</span>
-          <code className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] text-slate-600">
-            {def.key}
-          </code>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-l-[3px] border-l-transparent bg-[var(--wb-surface-subtle)] px-4 py-2.5 text-sm">
+        <div className="flex items-baseline gap-2">
+          <span className="font-medium text-[var(--wb-text-muted)]">{def.labelJa}</span>
+          {isDetail && (
+            <code className="font-mono text-xs text-[var(--wb-text-muted)]">{def.key}</code>
+          )}
         </div>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="text-xs text-[var(--wb-text-muted)]">
           {editability.reasonJa ??
             '未定義または 3 成分ベクトルとして解析できないため編集対象外です。'}
         </p>
@@ -81,6 +83,7 @@ export function Vector3Field({ def }: Vector3FieldProps) {
       )
     : [];
   const hasError = fieldIssues.some((i) => i.origin === 'user-edit' && i.severity === 'error');
+  const hasIssues = fieldIssues.length > 0;
 
   const commitPart = (idx: 0 | 1 | 2, val: string, syncDraft = false) => {
     if (!section || !span?.vectorParts) return;
@@ -105,125 +108,135 @@ export function Vector3Field({ def }: Vector3FieldProps) {
 
   return (
     <div
-      className={`rounded-lg border p-3 ${
+      className={`border-l-[3px] px-4 py-3 transition-colors ${
         hasError
-          ? 'border-rose-400 bg-rose-50/40'
+          ? 'border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)]/70'
           : isEdited
-            ? 'border-indigo-400 bg-indigo-50/30'
-            : 'border-slate-200 bg-white'
+            ? 'border-l-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/55'
+            : 'border-l-transparent bg-[var(--wb-surface)]'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-semibold text-slate-900">{def.labelJa}</span>
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono text-slate-600">
-            {def.key}
-          </code>
-          {isEdited && (
-            <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white">
-              変更済み
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowHelp((v) => !v)}
-            title={def.tooltipJa}
-            aria-label={`${def.labelJa} の解説`}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
-          >
-            <HelpCircle className="h-4 w-4" />
-          </button>
-          {isEdited && section && (
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-sm font-medium text-[var(--wb-text)]">{def.labelJa}</span>
             <button
               type="button"
-              onClick={() =>
-                dispatch({ type: 'RESET_INI_KEY', file: def.file, section, key: def.key })
-              }
-              title="元ファイルの値に戻す"
-              aria-label={`${def.labelJa} を元に戻す`}
-              className="rounded p-1 text-slate-500 hover:bg-indigo-100 hover:text-indigo-700"
+              onClick={() => setShowHelp((v) => !v)}
+              title={def.tooltipJa}
+              aria-label={`${def.labelJa} の解説`}
+              aria-expanded={showHelp}
+              className="wb-btn-ghost inline-flex h-6 w-6 min-h-0 items-center justify-center p-0 text-[var(--wb-text-muted)]"
             >
-              <RotateCcw className="h-4 w-4" />
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          )}
+            <code className="font-mono text-xs text-[var(--wb-text-muted)]">{def.key}</code>
+            {isEdited && (
+              <span className="text-xs font-semibold text-[var(--wb-accent)]">変更済</span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-end gap-2">
+          <div className="grid flex-1 grid-cols-3 gap-2 sm:flex-none">
+            {([0, 1, 2] as const).map((idx) => {
+              const axis = def.vectorAxes?.[idx] ?? {
+                labelJa: `軸 ${idx + 1}`,
+                unitUi: def.unitUi,
+                unitFile: def.unitFile,
+              };
+              const partModified = vectorPatch?.parts[idx] != null;
+              return (
+                <div key={idx} className="min-w-0">
+                  <label className="block text-xs font-medium text-[var(--wb-text-secondary)]">
+                    {axis.labelJa}
+                    {axis.unitUi ? ` (${axis.unitUi})` : ''}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    spellCheck={false}
+                    aria-label={`${def.labelJa} ${axis.labelJa}`}
+                    aria-invalid={hasError ? 'true' : undefined}
+                    aria-describedby={hasIssues ? issuesId : undefined}
+                    value={drafts[idx]}
+                    onFocus={() => {
+                      focusedIdxRef.current = idx;
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const next: [string, string, string] = [drafts[0], drafts[1], drafts[2]];
+                      next[idx] = val;
+                      setDrafts(next);
+                      if (parseStrictNumber(val) !== null) {
+                        commitPart(idx, val);
+                      }
+                    }}
+                    onBlur={() => {
+                      focusedIdxRef.current = null;
+                      commitPart(idx, drafts[idx], true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        commitPart(idx, drafts[idx], true);
+                      }
+                    }}
+                    className={`wb-input mt-0.5 w-full px-2 py-1 text-right font-mono text-base sm:w-24 sm:text-sm ${
+                      partModified ? 'border-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/40' : ''
+                    }`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex w-8 shrink-0 justify-end pb-0.5">
+            {isEdited && section && (
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch({ type: 'RESET_INI_KEY', file: def.file, section, key: def.key })
+                }
+                title="元ファイルの値に戻す"
+                aria-label={`${def.labelJa} を元に戻す`}
+                className="wb-btn-ghost inline-flex h-8 w-8 min-h-0 items-center justify-center p-0 text-[var(--wb-accent)]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {showHelp && (
-        <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700">
+        <div className="mt-2.5 max-w-[68ch] rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--wb-text-secondary)]">
           <p>{def.tooltipJa}</p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            元値: <code>{span.rawValue}</code>
+          <p className="mt-1 font-mono text-xs text-[var(--wb-text-muted)]">
+            元値: {span.rawValue}
           </p>
         </div>
       )}
 
-      <div className="mt-2.5 grid grid-cols-3 gap-2">
-        {([0, 1, 2] as const).map((idx) => {
-          const axis = def.vectorAxes?.[idx] ?? {
-            labelJa: `軸 ${idx + 1}`,
-            unitUi: def.unitUi,
-            unitFile: def.unitFile,
-          };
-          const partModified = vectorPatch?.parts[idx] != null;
-          return (
-            <div key={idx}>
-              <label className="block text-[11px] font-medium text-slate-600">
-                {axis.labelJa} {axis.unitUi ? `(${axis.unitUi})` : ''}
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                aria-label={`${def.labelJa} ${axis.labelJa}`}
-                value={drafts[idx]}
-                onFocus={() => {
-                  focusedIdxRef.current = idx;
-                }}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const next: [string, string, string] = [drafts[0], drafts[1], drafts[2]];
-                  next[idx] = val;
-                  setDrafts(next);
-                  if (parseStrictNumber(val) !== null) {
-                    commitPart(idx, val);
-                  }
-                }}
-                onBlur={() => {
-                  focusedIdxRef.current = null;
-                  commitPart(idx, drafts[idx], true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    commitPart(idx, drafts[idx], true);
-                  }
-                }}
-                className={`mt-0.5 w-full rounded-md border px-2 py-1 text-xs font-mono text-slate-900 focus:outline-none focus:ring-1 ${
-                  partModified
-                    ? 'border-indigo-400 bg-indigo-50/40 focus:border-indigo-500 focus:ring-indigo-500'
-                    : 'border-slate-300 bg-white focus:border-indigo-500 focus:ring-indigo-500'
+      {hasIssues && (
+        <div id={issuesId} className="mt-2 space-y-1">
+          {fieldIssues.map((iss) => {
+            const isErr = iss.origin === 'user-edit' && iss.severity === 'error';
+            return (
+              <p
+                key={iss.id}
+                className={`flex items-start gap-1.5 text-xs leading-relaxed ${
+                  isErr ? 'font-semibold text-[var(--wb-danger)]' : 'text-[var(--wb-warn)]'
                 }`}
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      {fieldIssues.length > 0 && (
-        <div className="mt-1.5 space-y-0.5">
-          {fieldIssues.map((iss) => (
-            <p
-              key={iss.id}
-              className={`text-xs ${
-                iss.origin === 'user-edit' && iss.severity === 'error'
-                  ? 'font-medium text-rose-700'
-                  : 'text-amber-800'
-              }`}
-            >
-              {iss.messageJa}
-            </p>
-          ))}
+              >
+                {isErr ? (
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{iss.messageJa}</span>
+              </p>
+            );
+          })}
         </div>
       )}
     </div>

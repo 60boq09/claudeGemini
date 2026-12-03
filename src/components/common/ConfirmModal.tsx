@@ -80,37 +80,39 @@ export function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1f2328]/45 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-lg rounded-[6px] border border-[var(--wb-border)] bg-[var(--wb-surface)] shadow-lg"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h2 id={titleId} className="text-base font-bold text-slate-900">
+        <div className="flex items-center justify-between border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-t-[5px]">
+          <h2 id={titleId} className="text-sm font-bold text-[var(--wb-text)]">
             {title}
           </h2>
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className="wb-btn-ghost inline-flex h-7 w-7 min-h-0 items-center justify-center p-0"
             aria-label="閉じる"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="px-5 py-4 text-sm leading-relaxed text-slate-700">{children}</div>
+        <div className="px-5 py-4 text-sm leading-relaxed text-[var(--wb-text-secondary)]">
+          {children}
+        </div>
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 rounded-b-xl">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-b-[5px]">
           <button
             ref={cancelBtnRef}
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            className="wb-btn-secondary px-3.5 text-sm"
           >
             {cancelLabel}
           </button>
@@ -118,7 +120,7 @@ export function ConfirmModal({
             <button
               type="button"
               onClick={onSecondary}
-              className="rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-1.5 text-sm font-medium text-indigo-800 hover:bg-indigo-100"
+              className="wb-btn-secondary border-[var(--wb-accent-border)] bg-[var(--wb-accent-subtle)] px-3.5 text-sm text-[var(--wb-accent)]"
             >
               {secondaryLabel}
             </button>
@@ -126,11 +128,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            className={
-              danger
-                ? 'rounded-lg bg-rose-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-rose-700'
-                : 'rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700'
-            }
+            className={danger ? 'wb-btn-danger px-3.5 text-sm' : 'wb-btn-primary px-3.5 text-sm'}
           >
             {confirmLabel}
           </button>

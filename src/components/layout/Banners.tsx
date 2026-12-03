@@ -24,103 +24,114 @@ export function Banners({ onOpenImport }: BannersProps) {
     typeof window !== 'undefined' &&
     (!window.isSecureContext || !globalThis.crypto?.subtle);
 
+  const hasAnyBanner =
+    isInsecure ||
+    state.dataset.sourceKind === 'preset' ||
+    state.dataset.hasSiblingDataAcd ||
+    state.dataset.loadWarnings.length > 0 ||
+    state.syncConflict !== null ||
+    state.loadError !== null ||
+    state.noticeBanner !== null;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-2 px-4 pt-3">
-      {/* Non-Secure Context Warning (NFR-03 / Design §1.3) */}
+    <div className={`mx-auto max-w-6xl px-4 ${hasAnyBanner ? 'pt-3 space-y-2' : ''}`}>
+      {/* Non-Secure Context Warning */}
       {isInsecure && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-900"
+          className="flex items-start gap-2.5 rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-2.5 text-sm text-[var(--wb-text)]"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-          <p>
-            <strong>HTTPS または localhost で開いてください</strong>（現在の環境では Web Crypto API が制限されているため、ハッシュ検証機能などが利用できません）。
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-danger)]" aria-hidden="true" />
+          <p className="max-w-[68ch] leading-relaxed">
+            <strong className="text-[var(--wb-danger)]">HTTPS または localhost で開いてください：</strong>
+            現在の環境では Web Crypto API が制限されているため、ハッシュ検証機能などが利用できません。
           </p>
         </div>
       )}
 
-      {/* Trial Preset Banner (FR-01-2) */}
+      {/* Trial Preset Notice (FR-01-2: calm left-accent workbench strip) */}
       {state.dataset.sourceKind === 'preset' && (
         <div
           data-testid="preset-trial-banner"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-4 py-2.5 text-xs text-sky-950"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--wb-border)] border-l-4 border-l-[var(--wb-accent)] bg-[var(--wb-surface)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]"
         >
-          <div className="flex items-start gap-2">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-            <div>
-              <p className="font-semibold">
-                現在「試用サンプル（架空の FSAE ICV データ）」を表示しています（3D モデル・スキン等の車両一式は含まれないため、そのまま単独では AC で走行できません）。
+          <div className="flex items-start gap-2.5 max-w-[74ch]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-accent)]" aria-hidden="true" />
+            <div className="leading-relaxed">
+              <p className="font-semibold text-[var(--wb-text)]">
+                試用サンプル（架空の FSAE ICV データ）を表示中です — 3D モデル等は含まれないため、そのまま単独では AC で走行できません。
               </p>
-              <p className="mt-0.5 text-sky-800">
-                チームの実車パラメータを編集する場合は、実車の展開済み <code>data</code> フォルダまたは <code>.zip</code> を読み込んでください。
+              <p className="text-[var(--wb-text-secondary)]">
+                実車パラメータを編集するには、チームの展開済み <code>data</code> フォルダまたは <code>.zip</code> を読み込んでください。
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onOpenImport}
-            className="rounded-md bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800"
+            className="wb-btn-primary shrink-0 px-3.5 text-xs"
           >
             チーム車両データを読み込む
           </button>
         </div>
       )}
 
-      {/* Sibling data.acd Notice (AC-01-3) */}
+      {/* Sibling data.acd Notice */}
       {state.dataset.hasSiblingDataAcd && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <p>
-            <strong>data.acd が同一車両フォルダ内に検出されました：</strong>
-            Assetto Corsa 本体は <code>data.acd</code> が残っていると展開済み <code>data</code> フォルダより優先して読み込みます。書き出した ZIP を反映する際は、<code>data.acd</code> を <code>data.acd.bak</code> にリネーム退避するか、Content Manager の「Pack Data」で再パックしてください。
+        <div className="flex items-start gap-2.5 rounded-[4px] border border-[var(--wb-warn-border)] border-l-4 border-l-[#b4690e] bg-[var(--wb-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-warn)]" aria-hidden="true" />
+          <p className="max-w-[76ch] leading-relaxed">
+            <strong className="text-[var(--wb-warn)]">data.acd を同一車両フォルダ内で検出：</strong>
+            Assetto Corsa 本体は <code>data.acd</code> があると展開済み <code>data</code> フォルダより優先します。書き出した ZIP を反映する際は <code>data.acd.bak</code> にリネーム退避するか、Content Manager で再パックしてください。
           </p>
         </div>
       )}
 
-      {/* Load-time Warnings (e.g. Case-duplicate filenames, CP932 ZIP filenames) */}
+      {/* Load-time Warnings */}
       {state.dataset.loadWarnings.length > 0 && (
-        <div
+        <details
+          open
           data-testid="load-warnings-banner"
-          className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
+          className="wb-disclosure rounded-[4px] border border-[var(--wb-warn-border)] border-l-4 border-l-[#b4690e] bg-[var(--wb-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]"
         >
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
+          <summary className="flex items-center gap-2 font-semibold text-[var(--wb-warn)]">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>読込時の注意事項（{state.dataset.loadWarnings.length} 件）</span>
-          </div>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+          </summary>
+          <ul className="mt-1.5 list-disc space-y-1 pl-6 leading-relaxed text-[var(--wb-text-secondary)]">
             {state.dataset.loadWarnings.map((w) => (
               <li key={w.id}>{w.messageJa}</li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
 
-      {/* Multi-Tab Conflict / Persist-On Mismatch Banner (Design §5 / AC-06-2) */}
+      {/* Multi-Tab Conflict / Persist-On Mismatch Banner */}
       {state.syncConflict && (
         <div
           role="alert"
           data-testid="sync-conflict-banner"
-          className="rounded-lg border border-rose-400 bg-rose-50 px-4 py-3 text-xs text-rose-950"
+          className="rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-3 text-xs text-[var(--wb-text)]"
         >
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-danger)]" aria-hidden="true" />
             <div className="flex-1">
-              <p className="font-bold">複数タブ同期の競合を検知しました</p>
-              <p className="mt-0.5">{state.syncConflict.messageJa}</p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <p className="font-bold text-[var(--wb-danger)]">複数タブ同期の競合を検知しました</p>
+              <p className="mt-0.5 max-w-[70ch] leading-relaxed">{state.syncConflict.messageJa}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 {state.syncConflict.kind === 'persist-on-mismatch' ? (
                   <>
                     <button
                       type="button"
                       onClick={() => setConfirmOverwrite(true)}
-                      className="rounded-md bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700"
+                      className="wb-btn-danger px-3 text-xs"
                     >
                       このタブの車両で DB を上書きして ON
                     </button>
                     <button
                       type="button"
                       onClick={() => actions.resolveConflictContinueMemoryOnly()}
-                      className="rounded-md border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                      className="wb-btn-secondary px-3 text-xs"
                     >
                       このタブは OFF のまま続行
                     </button>
@@ -136,21 +147,21 @@ export function Banners({ onOpenImport }: BannersProps) {
                           void actions.resolveConflictReloadLatest();
                         }
                       }}
-                      className="rounded-md bg-indigo-600 px-3 py-1 font-semibold text-white hover:bg-indigo-700"
+                      className="wb-btn-primary px-3 text-xs"
                     >
                       最新を読み直す
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmOverwrite(true)}
-                      className="rounded-md bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700"
+                      className="wb-btn-secondary px-3 text-xs text-[var(--wb-danger)]"
                     >
                       このタブの内容で上書き保存
                     </button>
                     <button
                       type="button"
                       onClick={() => actions.resolveConflictContinueMemoryOnly()}
-                      className="rounded-md border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                      className="wb-btn-ghost px-2.5 text-xs"
                     >
                       自動保存を停止して作業続行
                     </button>
@@ -166,46 +177,47 @@ export function Banners({ onOpenImport }: BannersProps) {
       {state.loadError && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-2 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs text-rose-900"
+          className="flex items-start justify-between gap-2 rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]"
         >
           <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-            <span>{state.loadError}</span>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-danger)]" aria-hidden="true" />
+            <span className="max-w-[72ch] leading-relaxed">{state.loadError}</span>
           </div>
           <button
             type="button"
             onClick={() => dispatch({ type: 'CLEAR_LOAD_ERROR' })}
             aria-label="エラー表示を閉じる"
-            className="rounded p-0.5 hover:bg-rose-100"
+            className="wb-btn-ghost p-1"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* Notice Banner */}
-      {state.noticeBanner && (
-        <div
-          role="status"
-          className={`flex items-start justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs ${
-            state.noticeBanner.kind === 'error'
-              ? 'border-rose-300 bg-rose-50 text-rose-900'
-              : state.noticeBanner.kind === 'warning'
-                ? 'border-amber-300 bg-amber-50 text-amber-950'
-                : 'border-emerald-300 bg-emerald-50 text-emerald-950'
-          }`}
-        >
-          <span>{state.noticeBanner.messageJa}</span>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'SET_NOTICE_BANNER', notice: null })}
-            aria-label="通知を閉じる"
-            className="rounded p-0.5 hover:bg-black/5"
+      {/* Polite live region container kept mounted for reliable screen reader announcements */}
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {state.noticeBanner && (
+          <div
+            className={`flex items-start justify-between gap-2 rounded-[4px] border border-l-4 px-3.5 py-2.5 text-xs text-[var(--wb-text)] ${
+              state.noticeBanner.kind === 'error'
+                ? 'border-[var(--wb-danger-border)] border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)]'
+                : state.noticeBanner.kind === 'warning'
+                  ? 'border-[var(--wb-warn-border)] border-l-[#b4690e] bg-[var(--wb-warn-bg)]'
+                  : 'border-[var(--wb-ok-border)] border-l-[var(--wb-ok)] bg-[var(--wb-ok-bg)]'
+            }`}
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+            <span className="max-w-[72ch] leading-relaxed">{state.noticeBanner.messageJa}</span>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'SET_NOTICE_BANNER', notice: null })}
+              aria-label="通知を閉じる"
+              className="wb-btn-ghost p-1"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
 
       <ConfirmModal
         open={confirmReload}
@@ -219,7 +231,7 @@ export function Banners({ onOpenImport }: BannersProps) {
         onCancel={() => setConfirmReload(false)}
       >
         <p>
-          このタブには <strong>{derived.changeCount} 件</strong> の変更があります。ブラウザに保存されている最新データを読み直すと、このタブの未保存変更は破棄されます。
+          このタブには <strong className="tabular-nums">{derived.changeCount} 件</strong> の変更があります。ブラウザに保存されている最新データを読み直すと、このタブの未保存変更は破棄されます。
         </p>
       </ConfirmModal>
 

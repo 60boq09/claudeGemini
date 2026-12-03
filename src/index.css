@@ -1,27 +1,232 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: light;
+
+  /* 60-30-10 Industrial Workbench Semantic Tokens */
+  --wb-bg: #f2f3f5;
+  --wb-surface: #ffffff;
+  --wb-surface-subtle: #f7f8fa;
+  --wb-surface-muted: #ebedf0;
+
+  /* Nuanced ink blacks & >= 4.5:1 muted text */
+  --wb-text: #1f2328;
+  --wb-text-secondary: #434a54;
+  --wb-text-muted: #596068;
+
+  /* Crisp 1px borders (>= 3:1 for interactive boundaries) */
+  --wb-border: #d0d7de;
+  --wb-border-strong: #8c959f;
+  --wb-border-subtle: #e5e9ef;
+
+  /* Primary functional accent: Industrial Steel Navy (8.85:1 with white) */
+  --wb-accent: #0f4c81;
+  --wb-accent-hover: #0a3860;
+  --wb-accent-subtle: #eef4fa;
+  --wb-accent-border: #9dbbd8;
+
+  /* Semantic signals (CUD-conscious, high contrast) */
+  --wb-danger: #b42318;
+  --wb-danger-hover: #912018;
+  --wb-danger-bg: #fef3f2;
+  --wb-danger-border: #e09b95;
+
+  --wb-warn: #7c4300;
+  --wb-warn-bg: #fdf6e7;
+  --wb-warn-border: #d4a64a;
+
+  --wb-ok: #166534;
+  --wb-ok-bg: #f0f7f2;
+  --wb-ok-border: #8ec09f;
+}
+
 @layer base {
+  html {
+    background-color: var(--wb-bg);
+    color: var(--wb-text);
+  }
+
   body {
+    margin: 0;
     font-family: 'Yu Gothic UI', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    background-color: var(--wb-bg);
+    color: var(--wb-text);
+    -webkit-font-smoothing: antialiased;
   }
 
   code, pre, .font-mono {
     font-family: 'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+    line-height: 1.3;
+  }
+
+  button,
+  [role="tab"],
+  [role="switch"],
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* WCAG 2.4.7 / 2.4.13 visible focus ring */
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--wb-accent);
+    outline-offset: 2px;
   }
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Workbench utility classes for consistent Level 1/2/3 visual hierarchy */
+.wb-sheet {
+  background-color: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+}
+
+.wb-sheet-header {
+  background-color: var(--wb-surface-subtle);
+  border-bottom: 1px solid var(--wb-border);
+  padding: 10px 16px;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+
+.wb-btn-primary {
+  background-color: var(--wb-accent);
+  color: #ffffff;
+  border: 1px solid var(--wb-accent);
+  border-radius: 4px;
+  font-weight: 600;
+  min-height: 36px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .wb-btn-primary:hover:not(:disabled) {
+    background-color: var(--wb-accent-hover);
+    border-color: var(--wb-accent-hover);
+  }
+}
+
+.wb-btn-primary:disabled {
+  background-color: #c8cfd8;
+  border-color: #c8cfd8;
+  color: #525962;
+  cursor: not-allowed;
+}
+
+.wb-btn-secondary {
+  background-color: var(--wb-surface);
+  color: var(--wb-text);
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 4px;
+  font-weight: 500;
+  min-height: 34px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .wb-btn-secondary:hover:not(:disabled) {
+    background-color: var(--wb-surface-subtle);
+    border-color: #596068;
+  }
+}
+
+.wb-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wb-btn-ghost {
+  background-color: transparent;
+  color: var(--wb-text-secondary);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-weight: 500;
+  min-height: 30px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) {
+  .wb-btn-ghost:hover:not(:disabled) {
+    background-color: var(--wb-surface-muted);
+    color: var(--wb-text);
+  }
+}
+
+.wb-btn-danger-text {
+  background-color: transparent;
+  color: var(--wb-danger);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-weight: 500;
+  min-height: 30px;
+  transition: background-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .wb-btn-danger-text:hover:not(:disabled) {
+    background-color: var(--wb-danger-bg);
+  }
+}
+
+.wb-btn-danger {
+  background-color: var(--wb-danger);
+  color: #ffffff;
+  border: 1px solid var(--wb-danger);
+  border-radius: 4px;
+  font-weight: 600;
+  min-height: 36px;
+  transition: background-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .wb-btn-danger:hover:not(:disabled) {
+    background-color: var(--wb-danger-hover);
+  }
+}
+
+.wb-input {
+  background-color: var(--wb-surface);
+  color: var(--wb-text);
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 4px;
+  min-height: 34px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.wb-input:focus {
+  outline: none;
+  border-color: var(--wb-accent);
+  box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.18);
+}
+
+.wb-input[aria-invalid="true"] {
+  border-color: var(--wb-danger);
+  background-color: #fffbfa;
+}
+
+.wb-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.2);
+}
+
+/* Precision instrument slider (no bouncy scale or heavy drop-shadow) */
 input[type='range'].param-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
-  border-radius: 9999px;
-  background: #e2e8f0;
-  outline: none;
-  transition: background 150ms ease;
-}
-
-input[type='range'].param-slider:hover {
-  background: #cbd5e1;
+  height: 4px;
+  border-radius: 2px;
+  background: #cfd6de;
+  cursor: pointer;
 }
 
 input[type='range'].param-slider:disabled {
@@ -32,27 +237,47 @@ input[type='range'].param-slider:disabled {
 input[type='range'].param-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
+  width: 14px;
   height: 18px;
-  border-radius: 9999px;
-  background: #2563eb;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  border-radius: 3px;
+  background: var(--wb-accent);
+  border: 1px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--wb-accent);
   cursor: pointer;
-  transition: transform 120ms ease, background-color 120ms ease;
-}
-
-input[type='range'].param-slider::-webkit-slider-thumb:hover {
-  background: #1d4ed8;
-  transform: scale(1.08);
 }
 
 input[type='range'].param-slider::-moz-range-thumb {
-  width: 18px;
+  width: 14px;
   height: 18px;
-  border-radius: 9999px;
-  background: #2563eb;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  border-radius: 3px;
+  background: var(--wb-accent);
+  border: 1px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--wb-accent);
   cursor: pointer;
+}
+
+/* Native <details> disclosure bar */
+details.wb-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+details.wb-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Subtle engineering graph paper surface for SVG technical drawings */
+.wb-chart-canvas {
+  background-color: #fcfcfd;
+  border: 1px solid var(--wb-border-subtle);
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

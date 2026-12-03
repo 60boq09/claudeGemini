@@ -12,10 +12,12 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
   const g = computeWishboneFrontViewGeometry(coords);
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-bold text-slate-900">{title}（2D フロントビュー X-Y 投影）</h4>
-        <div className="flex gap-2 text-[11px] text-slate-600">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-xs font-bold text-[var(--wb-text)]">
+          {title}（2D フロントビュー X-Y 投影）
+        </h4>
+        <div className="flex gap-3 font-mono text-xs tabular-nums text-[var(--wb-text-secondary)]">
           <span>アッパー角: {g.upperArmAngleDeg.toFixed(1)}°</span>
           <span>ロア角: {g.lowerArmAngleDeg.toFixed(1)}°</span>
         </div>
@@ -23,18 +25,18 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
 
       <svg
         viewBox={`0 0 ${g.viewWidth} ${g.viewHeight}`}
-        className="mt-2 h-auto w-full rounded bg-slate-50"
+        className="wb-chart-canvas h-auto w-full"
         role="img"
         aria-label={`${title} ダブルウィッシュボーン 2D 投影図`}
         data-testid="wishbone-front-view-svg"
       >
-        {/* Reference axis guides */}
+        {/* Horizontal datum axis */}
         <line
           x1={16}
           y1={g.viewHeight / 2}
           x2={g.viewWidth - 16}
           y2={g.viewHeight / 2}
-          stroke="#cbd5e1"
+          stroke="#d0d7de"
           strokeDasharray="3 3"
           strokeWidth={1}
         />
@@ -47,7 +49,7 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
               y1={g.tyreTop.y}
               x2={g.instantCenter.x}
               y2={g.instantCenter.y}
-              stroke="#94a3b8"
+              stroke="#8c959f"
               strokeDasharray="4 3"
               strokeWidth={1}
             />
@@ -56,11 +58,11 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
               y1={g.tyreBottom.y}
               x2={g.instantCenter.x}
               y2={g.instantCenter.y}
-              stroke="#94a3b8"
+              stroke="#8c959f"
               strokeDasharray="4 3"
               strokeWidth={1}
             />
-            <circle cx={g.instantCenter.x} cy={g.instantCenter.y} r={3.5} fill="#f59e0b" />
+            <circle cx={g.instantCenter.x} cy={g.instantCenter.y} r={3.5} fill="#b45309" />
           </>
         )}
 
@@ -70,7 +72,7 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           y1={g.tyreTop.y}
           x2={g.tyreBottom.x}
           y2={g.tyreBottom.y}
-          stroke="#0f172a"
+          stroke="#1f2328"
           strokeWidth={3.5}
         />
 
@@ -80,8 +82,8 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           y1={g.carTopAvg.y}
           x2={g.tyreTop.x}
           y2={g.tyreTop.y}
-          stroke="#4f46e5"
-          strokeWidth={2.5}
+          stroke="#0f4c81"
+          strokeWidth={2.4}
         />
 
         {/* Lower Wishbone */}
@@ -90,8 +92,8 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           y1={g.carBottomAvg.y}
           x2={g.tyreBottom.x}
           y2={g.tyreBottom.y}
-          stroke="#0284c7"
-          strokeWidth={2.5}
+          stroke="#0f766e"
+          strokeWidth={2.4}
         />
 
         {/* Steer / Tie Rod */}
@@ -101,27 +103,27 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
             y1={g.carSteer.y}
             x2={g.tyreSteer.x}
             y2={g.tyreSteer.y}
-            stroke="#10b981"
+            stroke="#b45309"
             strokeDasharray="5 2"
             strokeWidth={2}
           />
         )}
 
-        {/* Pivot Dots */}
-        <circle cx={g.carTopAvg.x} cy={g.carTopAvg.y} r={4.5} fill="#4f46e5" />
-        <circle cx={g.tyreTop.x} cy={g.tyreTop.y} r={4.5} fill="#4f46e5" />
-        <circle cx={g.carBottomAvg.x} cy={g.carBottomAvg.y} r={4.5} fill="#0284c7" />
-        <circle cx={g.tyreBottom.x} cy={g.tyreBottom.y} r={4.5} fill="#0284c7" />
+        {/* Pivot Joints */}
+        <circle cx={g.carTopAvg.x} cy={g.carTopAvg.y} r={4} fill="#0f4c81" />
+        <circle cx={g.tyreTop.x} cy={g.tyreTop.y} r={4} fill="#0f4c81" />
+        <circle cx={g.carBottomAvg.x} cy={g.carBottomAvg.y} r={4} fill="#0f766e" />
+        <circle cx={g.tyreBottom.x} cy={g.tyreBottom.y} r={4} fill="#0f766e" />
 
-        {/* Legend labels */}
-        <text x={14} y={16} fontSize="10" fill="#4f46e5" fontWeight="600">
-          ■ アッパーアーム
+        {/* Legend with distinct line styles + labels (CUD safe) */}
+        <text x={14} y={16} fontSize="10" fill="#0f4c81" fontWeight="600">
+          ━ アッパーアーム
         </text>
-        <text x={108} y={16} fontSize="10" fill="#0284c7" fontWeight="600">
-          ■ ロアアーム
+        <text x={112} y={16} fontSize="10" fill="#0f766e" fontWeight="600">
+          ━ ロアアーム
         </text>
-        <text x={186} y={16} fontSize="10" fill="#059669" fontWeight="600">
-          -- タイロッド
+        <text x={194} y={16} fontSize="10" fill="#b45309" fontWeight="600">
+          ┅ タイロッド
         </text>
       </svg>
     </div>

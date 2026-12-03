@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calculator } from 'lucide-react';
+import { Calculator, ChevronRight } from 'lucide-react';
 import { parseStrictNumber } from '../../core/codec';
 import { cuboidToMoi, moiToCuboid, readEffectiveIniNumber } from '../../core/physics';
 import {
@@ -52,7 +52,6 @@ export function BodyTab() {
     readEffectiveIniNumber(state.parsedInis, state.filePatches.iniValues, 'tyres.ini', rearTyreSec, 'RADIUS') ??
     undefined;
 
-  // Current INERTIA vector for cuboid -> MOI display & shared editability guard (Rec #5)
   const inertiaDef = PARAM_DEF_BY_ID.get('car.inertia')!;
   const inertiaEditability = evaluateParamEditability(inertiaDef, {
     parsedInis: state.parsedInis,
@@ -76,7 +75,6 @@ export function BodyTab() {
       ? cuboidToMoi(totalMass, inertiaParts[0], inertiaParts[1], inertiaParts[2])
       : null;
 
-  // CAD MOI -> Cuboid calculator state
   const [cadRoll, setCadRoll] = useState('');
   const [cadPitch, setCadPitch] = useState('');
   const [cadYaw, setCadYaw] = useState('');
@@ -104,7 +102,6 @@ export function BodyTab() {
       setCadError(res.errorJa);
       return;
     }
-    // Part B M7: ALWAYS route through convertUiInputToFilePatch for precision preservation & No-Op detection
     const rawVals = [res.w, res.h, res.l] as const;
     for (const idx of [0, 1, 2] as const) {
       const origPart = inertiaSpan.vectorParts[idx].raw;
@@ -122,7 +119,7 @@ export function BodyTab() {
 
   return (
     <div className="space-y-6">
-      {/* Live CG Side View Visualization (Part B #16: never fabricate fallback values) */}
+      {/* Live CG Side View Visualization */}
       {wheelbaseM !== null && wheelbaseM > 0 && cgLocation !== null && cgLocation >= 0 && cgLocation <= 1 ? (
         <CgSideViewSvg
           wheelbaseM={wheelbaseM}
@@ -132,18 +129,23 @@ export function BodyTab() {
           rearWheelRadiusM={rearR}
         />
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-          <h3 className="text-sm font-bold text-slate-900">車両側面図・重心位置 (CG) プレビュー</h3>
+        <div className="wb-sheet p-4 text-xs text-[var(--wb-text-secondary)]">
+          <h2 className="text-sm font-bold text-[var(--wb-text)]">車両側面図・重心位置 (CG)</h2>
           <p className="mt-1">
             計算不可（<code>suspensions.ini</code> の <code>WHEELBASE</code> または <code>CG_LOCATION</code> が未定義または範囲外のため描画できません）。
           </p>
         </div>
       )}
 
-      {/* Easy Mode Groups */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">基本重量・寸法</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {/* Chunk 1: Core Mass & Dimensions */}
+      <section className="wb-sheet overflow-hidden">
+        <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-[var(--wb-text)]">基本重量・寸法</h2>
+          <span className="text-xs text-[var(--wb-text-muted)]">
+            {isDetail ? 'car.ini / suspensions.ini' : '車両の基本諸元'}
+          </span>
+        </div>
+        <div className="divide-y divide-[var(--wb-border-subtle)]">
           <ParamField def={PARAM_DEF_BY_ID.get('car.mass')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('susp.wheelbase')!} />
           <ParamField
@@ -155,9 +157,15 @@ export function BodyTab() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">燃料・ステアリング</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+      {/* Chunk 2: Fuel & Steering */}
+      <section className="wb-sheet overflow-hidden">
+        <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-[var(--wb-text)]">燃料・ステアリング</h2>
+          <span className="text-xs text-[var(--wb-text-muted)]">
+            {isDetail ? 'car.ini [FUEL] / [CONTROLS]' : '燃料量とハンドル操作系'}
+          </span>
+        </div>
+        <div className="divide-y divide-[var(--wb-border-subtle)]">
           <ParamField def={PARAM_DEF_BY_ID.get('car.fuel')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('car.max_fuel')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('car.steer_lock')!} />
@@ -168,102 +176,135 @@ export function BodyTab() {
       {/* Detail Mode Sections */}
       {isDetail && (
         <>
-          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <h2 className="text-sm font-bold text-slate-900">慣性モーメント（詳細・直方体モデル相互換算）</h2>
-            <Vector3Field def={PARAM_DEF_BY_ID.get('car.inertia')!} />
+          <section className="wb-sheet overflow-hidden">
+            <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--wb-text)]">
+                慣性モーメント（直方体モデル・CAD 相互換算）
+              </h2>
+              <span className="font-mono text-xs text-[var(--wb-text-muted)]">
+                car.ini [BASIC] INERTIA
+              </span>
+            </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-                <p className="font-bold text-slate-800">現在の直方体寸法からの推定慣性モーメント</p>
+            <div className="divide-y divide-[var(--wb-border-subtle)]">
+              <Vector3Field def={PARAM_DEF_BY_ID.get('car.inertia')!} />
+
+              {/* Estimated MOI Readout */}
+              <div className="bg-[var(--wb-surface-subtle)] px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-semibold text-[var(--wb-text)]">
+                    現在の直方体寸法からの推定慣性モーメント
+                  </span>
+                  <span className="text-[var(--wb-text-muted)]">
+                    式: I = (1/12) M (a² + b²) ※質量基準は両説あり目安値
+                  </span>
+                </div>
                 {currentMoi ? (
-                  <dl className="mt-2 grid grid-cols-3 gap-2">
-                    <div className="rounded bg-slate-50 p-2">
-                      <dt className="text-[11px] text-slate-500">I_roll (Iz)</dt>
-                      <dd className="font-mono font-bold text-slate-900">
+                  <dl className="mt-2 grid grid-cols-3 gap-px overflow-hidden rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-border)]">
+                    <div className="bg-[var(--wb-surface)] px-3 py-2">
+                      <dt className="text-xs text-[var(--wb-text-muted)]">I_roll (Iz)</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--wb-text)]">
                         {currentMoi.iRoll.toFixed(2)} kg·m²
                       </dd>
                     </div>
-                    <div className="rounded bg-slate-50 p-2">
-                      <dt className="text-[11px] text-slate-500">I_pitch (Ix)</dt>
-                      <dd className="font-mono font-bold text-slate-900">
+                    <div className="bg-[var(--wb-surface)] px-3 py-2">
+                      <dt className="text-xs text-[var(--wb-text-muted)]">I_pitch (Ix)</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--wb-text)]">
                         {currentMoi.iPitch.toFixed(2)} kg·m²
                       </dd>
                     </div>
-                    <div className="rounded bg-slate-50 p-2">
-                      <dt className="text-[11px] text-slate-500">I_yaw (Iy)</dt>
-                      <dd className="font-mono font-bold text-slate-900">
+                    <div className="bg-[var(--wb-surface)] px-3 py-2">
+                      <dt className="text-xs text-[var(--wb-text-muted)]">I_yaw (Iy)</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--wb-text)]">
                         {currentMoi.iYaw.toFixed(2)} kg·m²
                       </dd>
                     </div>
                   </dl>
                 ) : (
-                  <p className="mt-1 text-slate-500">計算不可（TOTALMASS と INERTIA を確認してください）</p>
-                )}
-                <p className="mt-2 text-[11px] text-slate-500">
-                  ※式: I = (1/12) M (a² + b²)。AC 内部の質量基準はばね上質量／総重量の両説があるため目安値としてご活用ください。
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs space-y-2">
-                <p className="flex items-center gap-1.5 font-bold text-slate-800">
-                  <Calculator className="h-3.5 w-3.5 text-indigo-600" />
-                  CAD 慣性モーメントから [W, H, L] を逆算して反映
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="block">
-                    <span className="text-[11px] text-slate-600">I_roll (kg·m²)</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={cadRoll}
-                      onChange={(e) => setCadRoll(e.target.value)}
-                      placeholder="例: 45"
-                      className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 font-mono"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[11px] text-slate-600">I_pitch (kg·m²)</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={cadPitch}
-                      onChange={(e) => setCadPitch(e.target.value)}
-                      placeholder="例: 140"
-                      className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 font-mono"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[11px] text-slate-600">I_yaw (kg·m²)</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={cadYaw}
-                      onChange={(e) => setCadYaw(e.target.value)}
-                      placeholder="例: 165"
-                      className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 font-mono"
-                    />
-                  </label>
-                </div>
-                {cadError && (
-                  <p role="alert" className="font-medium text-rose-700">
-                    {cadError}
+                  <p className="mt-1.5 text-[var(--wb-text-muted)]">
+                    計算不可（TOTALMASS と INERTIA を確認してください）
                   </p>
                 )}
-                <button
-                  type="button"
-                  disabled={!canApplyInertia}
-                  onClick={handleApplyCadMoi}
-                  className="rounded-md bg-indigo-600 px-3 py-1 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                >
-                  [W, H, L] を逆算して INERTIA へ適用
-                </button>
               </div>
+
+              {/* Collapsible CAD Reverse Calculator */}
+              <details className="wb-disclosure group bg-[var(--wb-surface)] px-4 py-3 text-xs">
+                <summary className="flex items-center gap-2 font-semibold text-[var(--wb-accent)]">
+                  <ChevronRight
+                    className="h-4 w-4 transition-transform group-open:rotate-90"
+                    aria-hidden="true"
+                  />
+                  <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
+                  CAD の慣性モーメントから [W, H, L] を逆算して反映する
+                </summary>
+                <div className="mt-3 space-y-3 pl-6">
+                  <div className="grid max-w-md grid-cols-3 gap-2.5">
+                    <label className="block">
+                      <span className="text-xs font-medium text-[var(--wb-text-secondary)]">
+                        I_roll (kg·m²)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={cadRoll}
+                        onChange={(e) => setCadRoll(e.target.value)}
+                        placeholder="45"
+                        className="wb-input mt-1 w-full px-2 text-right font-mono text-sm"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs font-medium text-[var(--wb-text-secondary)]">
+                        I_pitch (kg·m²)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={cadPitch}
+                        onChange={(e) => setCadPitch(e.target.value)}
+                        placeholder="140"
+                        className="wb-input mt-1 w-full px-2 text-right font-mono text-sm"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs font-medium text-[var(--wb-text-secondary)]">
+                        I_yaw (kg·m²)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={cadYaw}
+                        onChange={(e) => setCadYaw(e.target.value)}
+                        placeholder="165"
+                        className="wb-input mt-1 w-full px-2 text-right font-mono text-sm"
+                      />
+                    </label>
+                  </div>
+                  {cadError && (
+                    <p role="alert" className="font-semibold text-[var(--wb-danger)]">
+                      {cadError}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!canApplyInertia}
+                    onClick={handleApplyCadMoi}
+                    className="wb-btn-secondary px-3 text-xs"
+                  >
+                    [W, H, L] を逆算して INERTIA へ適用
+                  </button>
+                </div>
+              </details>
             </div>
           </section>
 
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">車両情報・詳細制御・車高計測点（詳細）</h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <section className="wb-sheet overflow-hidden">
+            <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--wb-text)]">
+                車両情報・詳細制御・車高計測点（詳細）
+              </h2>
+              <span className="font-mono text-xs text-[var(--wb-text-muted)]">car.ini</span>
+            </div>
+            <div className="divide-y divide-[var(--wb-border-subtle)]">
               <ParamField def={PARAM_DEF_BY_ID.get('car.screen_name')!} />
               <ParamField def={PARAM_DEF_BY_ID.get('car.linear_steer')!} />
               <ParamField def={PARAM_DEF_BY_ID.get('car.ffmult')!} />

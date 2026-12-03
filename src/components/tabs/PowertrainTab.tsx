@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
   ArrowUpDown,
+  ChevronRight,
   ClipboardPaste,
   Minus,
   Plus,
@@ -44,7 +47,6 @@ export function PowertrainTab() {
   const lutEdit = state.filePatches.lutEdit;
   const activeLossPct = lutEdit?.drivetrainLossPct ?? null;
 
-  // Input rows (pre-deduction) vs Effective rows (post-deduction written to file)
   const inputRows = lut ? getLutInputRows(lut, lutEdit) : [];
   const effectiveRows = lut ? getLutEffectiveRows(lut, lutEdit) : [];
   const powerSummary = calcPowerCurveSummary(effectiveRows);
@@ -75,7 +77,6 @@ export function PowertrainTab() {
     'MINIMUM'
   );
 
-  // Gears structure & Shift chart inputs
   const dtDoc = state.parsedInis.get('drivetrain.ini');
   const gearInfo = dtDoc ? inspectDrivetrainGears(dtDoc) : null;
   const canAdjustGears = Boolean(
@@ -162,7 +163,7 @@ export function PowertrainTab() {
 
   return (
     <div className="space-y-6">
-      {/* Charts Grid */}
+      {/* Charts Grid (Visual Moments) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PowerCurveSvg
           effectiveRows={effectiveNumericRows}
@@ -180,8 +181,8 @@ export function PowertrainTab() {
             minRpm={minRpm ?? undefined}
           />
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs text-slate-600">
-            <h3 className="text-sm font-bold text-slate-900">車速 vs 回転数 シフト線図</h3>
+          <div className="wb-sheet p-4 text-xs text-[var(--wb-text-secondary)]">
+            <h3 className="text-sm font-bold text-[var(--wb-text)]">車速 vs 回転数 シフト線図</h3>
             <p className="mt-2">
               計算不可（有効なギア比・<code>FINAL</code>・<code>LIMITER</code>・既定リアタイヤ <code>RADIUS</code> が揃っていないため描画できません）。
             </p>
@@ -189,62 +190,66 @@ export function PowertrainTab() {
         )}
       </div>
 
-      {/* Engine Basic Params */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">エンジン基本設定</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {/* Chunk 1: Engine Basic Params */}
+      <section className="wb-sheet overflow-hidden">
+        <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-[var(--wb-text)]">エンジン基本設定</h2>
+          {isDetail && (
+            <span className="font-mono text-xs text-[var(--wb-text-muted)]">engine.ini</span>
+          )}
+        </div>
+        <div className="divide-y divide-[var(--wb-border-subtle)]">
           <ParamField def={PARAM_DEF_BY_ID.get('eng.limiter')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('eng.minimum')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('eng.coast_torque')!} />
         </div>
       </section>
 
-      {/* Torque Curve LUT Editor */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Chunk 2: Torque Curve LUT Editor */}
+      <section className="wb-sheet overflow-hidden">
+        <div className="wb-sheet-header flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              トルクカーブ編集（
-              <code>{lut?.fileName ?? state.powerCurveResolution?.expectedName ?? 'power.lut'}</code>
+            <h2 className="text-sm font-bold text-[var(--wb-text)]">
+              トルクカーブ表（
+              <code className="font-mono font-semibold">
+                {lut?.fileName ?? state.powerCurveResolution?.expectedName ?? 'power.lut'}
+              </code>
               ）
             </h2>
-            <p className="text-xs text-slate-600">
-              既存行の数値のみ変更した場合は行単位パッチでコメント・改行を完全保持します。行の追加・削除・並替・貼付時は再構成モードになります。
-            </p>
           </div>
           {lut && lut.decoded.encoding !== 'unsupported' && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'ADD_LUT_ROW' })}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="wb-btn-secondary inline-flex items-center gap-1 px-2.5 text-xs"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 行を追加
               </button>
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'SORT_LUT_ROWS' })}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="wb-btn-secondary inline-flex items-center gap-1 px-2.5 text-xs"
               >
-                <ArrowUpDown className="h-3.5 w-3.5" />
+                <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
                 RPM 昇順に並び替え
               </button>
               <button
                 type="button"
                 onClick={() => setPasteOpen(true)}
-                className="inline-flex items-center gap-1 rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                className="wb-btn-secondary border-[var(--wb-accent-border)] bg-[var(--wb-accent-subtle)] inline-flex items-center gap-1 px-2.5 text-xs text-[var(--wb-accent)]"
               >
-                <ClipboardPaste className="h-3.5 w-3.5" />
+                <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
                 Excel / CSV 貼付
               </button>
               {lutEdit && (
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'RESET_LUT' })}
-                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  className="wb-btn-danger-text inline-flex items-center gap-1 px-2.5 text-xs"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   LUT を元に戻す
                 </button>
               )}
@@ -252,203 +257,226 @@ export function PowertrainTab() {
           )}
         </div>
 
-        {!lut || lut.decoded.encoding === 'unsupported' ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <code>engine.ini</code> の <code>POWER_CURVE</code> 参照ファイルが見つからないか未対応文字コードのため、トルクカーブ編集は無効です。
-          </p>
-        ) : (
-          <>
-            {/* Drivetrain Loss Deduction Helper (Design §4.3, double-deduction prevention) */}
-            <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-3.5 text-xs">
+        <div className="p-4 space-y-3">
+          {!lut || lut.decoded.encoding === 'unsupported' ? (
+            <p className="rounded-[4px] border border-[var(--wb-warn-border)] bg-[var(--wb-warn-bg)] p-3 text-xs text-[var(--wb-warn)]">
+              <code>engine.ini</code> の <code>POWER_CURVE</code> 参照ファイルが見つからないか未対応文字コードのため、トルクカーブ編集は無効です。
+            </p>
+          ) : (
+            <>
+              {/* Drivetrain Loss Helper: collapsed when OFF, prominent when active */}
               {activeLossPct === null ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-sky-950">駆動損失控除ヘルパー（二重控除防止付き）</p>
-                    <p className="mt-0.5 text-sky-900">
-                      AC の <code>power.lut</code> はホイール出力（WHP 相当）基準とされることが一般的です。ベンチ計測のクランク軸トルクを入力する場合は、駆動損失率（目安 13%）を 1 回控除して書き出せます。
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <label className="inline-flex items-center gap-1">
-                      <span className="font-semibold text-slate-700">控除率:</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label="駆動損失控除率 (%)"
-                        value={lossInput}
-                        onChange={(e) => setLossInput(e.target.value)}
-                        className="w-16 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+                <details className="wb-disclosure group rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] text-xs">
+                  <summary className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 font-semibold text-[var(--wb-text)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ChevronRight
+                        className="h-4 w-4 text-[var(--wb-text-muted)] transition-transform group-open:rotate-90"
+                        aria-hidden="true"
                       />
-                      <span>%</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleApplyLoss}
-                      className="rounded-md bg-sky-700 px-3 py-1.5 font-semibold text-white hover:bg-sky-800"
-                    >
-                      控除を適用
-                    </button>
-                  </div>
-                  {lossInputError && (
-                    <p role="alert" className="w-full font-medium text-rose-700">
-                      {lossInputError}
+                      駆動損失控除ヘルパー（クランク計測値をホイール基準へ変換）
+                    </span>
+                    <span className="font-normal text-[var(--wb-text-muted)]">現在：控除なし</span>
+                  </summary>
+                  <div className="border-t border-[var(--wb-border-subtle)] px-3.5 py-3 space-y-2.5">
+                    <p className="max-w-[70ch] leading-relaxed text-[var(--wb-text-secondary)]">
+                      AC の <code>power.lut</code> はホイール出力（WHP 相当）基準が一般的です。エンジンベンチ計測のクランク軸トルクを入力する場合は、駆動損失率（目安 13%）を 1 回控除して書き出せます。
                     </p>
-                  )}
-                </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5">
+                        <span className="font-medium text-[var(--wb-text)]">控除率:</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          aria-label="駆動損失控除率 (%)"
+                          value={lossInput}
+                          onChange={(e) => setLossInput(e.target.value)}
+                          className="wb-input w-16 px-2 text-right font-mono text-sm"
+                        />
+                        <span>%</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleApplyLoss}
+                        className="wb-btn-secondary border-[var(--wb-accent-border)] bg-[var(--wb-accent-subtle)] px-3 text-xs text-[var(--wb-accent)]"
+                      >
+                        控除を適用
+                      </button>
+                    </div>
+                    {lossInputError && (
+                      <p role="alert" className="font-semibold text-[var(--wb-danger)]">
+                        {lossInputError}
+                      </p>
+                    )}
+                  </div>
+                </details>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--wb-accent-border)] border-l-4 border-l-[var(--wb-accent)] bg-[var(--wb-accent-subtle)] px-3.5 py-2.5 text-xs">
                   <div>
-                    <p className="font-bold text-sky-950">
+                    <p className="font-bold text-[var(--wb-text)]">
                       駆動損失控除 −{activeLossPct}% 適用中（書出時にホイール実効値へ変換・二重控除防止済み）
                     </p>
-                    <p className="mt-0.5 text-sky-900">
-                      下のテーブルの「入力（クランク）」を編集すると、「書出（ホイール実効）」とグラフがリアルタイムに再計算されます。
+                    <p className="mt-0.5 text-[var(--wb-text-secondary)]">
+                      「入力（クランク）」を編集すると「書出（ホイール実効）」とグラフが自動で再計算されます。
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'SET_LUT_DRIVETRAIN_LOSS', lossPct: null })}
-                    className="inline-flex items-center gap-1 rounded-md border border-sky-400 bg-white px-3 py-1 font-semibold text-sky-900 hover:bg-sky-100"
+                    className="wb-btn-secondary inline-flex items-center gap-1 px-3 text-xs"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     控除を取り消す
                   </button>
                 </div>
               )}
-            </div>
 
-            {lutIssues.length > 0 && (
-              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
-                {lutIssues.map((iss) => (
-                  <p
-                    key={iss.id}
-                    className={
-                      iss.origin === 'user-edit' && iss.severity === 'error'
-                        ? 'font-semibold text-rose-700'
-                        : 'text-amber-900'
-                    }
-                  >
-                    {iss.messageJa}
-                  </p>
-                ))}
-              </div>
-            )}
-
-            {/* LUT Table (Dynamic columns per Design §4.3 matrix) */}
-            <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="sticky top-0 bg-slate-100 text-slate-700">
-                  <tr>
-                    <th className="px-3 py-2 w-10">#</th>
-                    <th className="px-3 py-2">RPM</th>
-                    <th className="px-3 py-2">
-                      {activeLossPct !== null ? '入力（クランク）[Nm]' : 'トルク [Nm]'}
-                    </th>
-                    {activeLossPct !== null && (
-                      <th className="px-3 py-2">書出（ホイール実効）[Nm]</th>
-                    )}
-                    <th className="px-3 py-2">出力 [PS / kW]</th>
-                    <th className="px-3 py-2 text-right w-14">削除</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {inputRows.map((row, idx) => {
-                    const eff = effectiveRows[idx] ?? row;
-                    const rpmNum = parseStrictNumber(eff.x);
-                    const tqNum = parseStrictNumber(eff.y);
-                    const ps =
-                      rpmNum !== null && tqNum !== null ? calcPowerPs(rpmNum, tqNum) : null;
-                    const kw =
-                      rpmNum !== null && tqNum !== null ? calcPowerKw(rpmNum, tqNum) : null;
-
+              {lutIssues.length > 0 && (
+                <div className="space-y-1 rounded-[4px] border border-[var(--wb-warn-border)] bg-[var(--wb-warn-bg)] p-3 text-xs">
+                  {lutIssues.map((iss) => {
+                    const isErr = iss.origin === 'user-edit' && iss.severity === 'error';
                     return (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="px-3 py-1.5 font-mono text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-1.5">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`行 ${idx + 1} RPM`}
-                            value={row.x}
-                            onChange={(e) =>
-                              dispatch({
-                                type: 'SET_LUT_ROW_CELL',
-                                rowIndex: idx,
-                                col: 'x',
-                                value: e.target.value,
-                              })
-                            }
-                            className="w-24 rounded border border-slate-300 px-2 py-1 font-mono text-xs"
-                          />
-                        </td>
-                        <td className="px-3 py-1.5">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`行 ${idx + 1} トルク`}
-                            value={row.y}
-                            onChange={(e) =>
-                              dispatch({
-                                type: 'SET_LUT_ROW_CELL',
-                                rowIndex: idx,
-                                col: 'y',
-                                value: e.target.value,
-                              })
-                            }
-                            className="w-24 rounded border border-slate-300 px-2 py-1 font-mono text-xs"
-                          />
-                        </td>
-                        {activeLossPct !== null && (
-                          <td className="px-3 py-1.5 font-mono font-semibold text-indigo-700">
-                            {eff.y}
-                          </td>
+                      <p
+                        key={iss.id}
+                        className={`flex items-start gap-1.5 ${
+                          isErr ? 'font-semibold text-[var(--wb-danger)]' : 'text-[var(--wb-warn)]'
+                        }`}
+                      >
+                        {isErr ? (
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         )}
-                        <td className="px-3 py-1.5 font-mono text-slate-700">
-                          {ps !== null && kw !== null
-                            ? `${ps.toFixed(1)} PS (${kw.toFixed(1)} kW)`
-                            : '—'}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => dispatch({ type: 'DELETE_LUT_ROW', rowIndex: idx })}
-                            aria-label={`行 ${idx + 1} を削除`}
-                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
+                        <span>{iss.messageJa}</span>
+                      </p>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                </div>
+              )}
+
+              {/* LUT Data Table */}
+              <div className="max-h-80 overflow-y-auto rounded-[4px] border border-[var(--wb-border)]">
+                <table className="w-full border-collapse text-left text-xs tabular-nums">
+                  <thead className="sticky top-0 border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] text-[var(--wb-text-secondary)]">
+                    <tr>
+                      <th className="w-10 px-3 py-2 font-semibold">#</th>
+                      <th className="px-3 py-2 font-semibold">RPM</th>
+                      <th className="px-3 py-2 font-semibold">
+                        {activeLossPct !== null ? '入力（クランク）[Nm]' : 'トルク [Nm]'}
+                      </th>
+                      {activeLossPct !== null && (
+                        <th className="px-3 py-2 font-semibold">書出（ホイール実効）[Nm]</th>
+                      )}
+                      <th className="px-3 py-2 font-semibold">出力 [PS / kW]</th>
+                      <th className="w-14 px-3 py-2 text-right font-semibold">削除</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--wb-border-subtle)]">
+                    {inputRows.map((row, idx) => {
+                      const eff = effectiveRows[idx] ?? row;
+                      const rpmNum = parseStrictNumber(eff.x);
+                      const tqNum = parseStrictNumber(eff.y);
+                      const ps =
+                        rpmNum !== null && tqNum !== null ? calcPowerPs(rpmNum, tqNum) : null;
+                      const kw =
+                        rpmNum !== null && tqNum !== null ? calcPowerKw(rpmNum, tqNum) : null;
+
+                      return (
+                        <tr key={idx} className="even:bg-[var(--wb-surface-subtle)]/50">
+                          <td className="px-3 py-1.5 font-mono text-[var(--wb-text-muted)]">
+                            {idx + 1}
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              spellCheck={false}
+                              aria-label={`行 ${idx + 1} RPM`}
+                              value={row.x}
+                              onChange={(e) =>
+                                dispatch({
+                                  type: 'SET_LUT_ROW_CELL',
+                                  rowIndex: idx,
+                                  col: 'x',
+                                  value: e.target.value,
+                                })
+                              }
+                              className="wb-input min-h-[30px] w-24 px-2 py-0.5 text-right font-mono text-sm sm:text-xs"
+                            />
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              spellCheck={false}
+                              aria-label={`行 ${idx + 1} トルク`}
+                              value={row.y}
+                              onChange={(e) =>
+                                dispatch({
+                                  type: 'SET_LUT_ROW_CELL',
+                                  rowIndex: idx,
+                                  col: 'y',
+                                  value: e.target.value,
+                                })
+                              }
+                              className="wb-input min-h-[30px] w-24 px-2 py-0.5 text-right font-mono text-sm sm:text-xs"
+                            />
+                          </td>
+                          {activeLossPct !== null && (
+                            <td className="px-3 py-1.5 font-mono font-semibold text-[var(--wb-accent)]">
+                              {eff.y}
+                            </td>
+                          )}
+                          <td className="px-3 py-1.5 font-mono text-[var(--wb-text-secondary)]">
+                            {ps !== null && kw !== null
+                              ? `${ps.toFixed(1)} PS (${kw.toFixed(1)} kW)`
+                              : '—'}
+                          </td>
+                          <td className="px-3 py-1.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => dispatch({ type: 'DELETE_LUT_ROW', rowIndex: idx })}
+                              aria-label={`行 ${idx + 1} を削除`}
+                              className="wb-btn-danger-text inline-flex h-7 w-7 min-h-0 items-center justify-center p-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       </section>
 
-      {/* Gears & Final Drive */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Chunk 3: Gears & Final Drive */}
+      <section className="wb-sheet overflow-hidden">
+        <div className="wb-sheet-header flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">ギア比・ファイナル減速比（drivetrain.ini）</h2>
-            <p className="text-xs text-slate-600">
-              ※<code>setup.ini</code> や <code>ratios.rto</code> がある車両では、ゲーム内セットアップ側の設定が優先上書きされる場合があります。
-            </p>
+            <h2 className="text-sm font-bold text-[var(--wb-text)]">
+              ギア比・ファイナル減速比
+              {isDetail && (
+                <span className="ml-2 font-mono text-xs font-normal text-[var(--wb-text-muted)]">
+                  drivetrain.ini [GEARS]
+                </span>
+              )}
+            </h2>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-700">前進段数 (COUNT):</span>
+            <span className="text-xs font-medium text-[var(--wb-text-secondary)]">前進段数:</span>
             <button
               type="button"
               disabled={!canAdjustGears || effectiveGearCount <= 1}
               onClick={() => dispatch({ type: 'SET_GEAR_COUNT', count: effectiveGearCount - 1 })}
               aria-label="ギア段数を1減らす"
-              className="rounded-md border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              className="wb-btn-secondary inline-flex h-8 w-8 min-h-0 items-center justify-center p-0"
             >
-              <Minus className="h-3.5 w-3.5" />
+              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-            <span className="min-w-[3rem] text-center font-mono text-sm font-bold text-slate-900">
+            <span className="min-w-[3rem] text-center font-mono text-sm font-bold tabular-nums text-[var(--wb-text)]">
               {effectiveGearCount} 段
             </span>
             <button
@@ -456,29 +484,30 @@ export function PowertrainTab() {
               disabled={!canAdjustGears || effectiveGearCount >= maxAllowedGears}
               onClick={() => dispatch({ type: 'SET_GEAR_COUNT', count: effectiveGearCount + 1 })}
               aria-label="ギア段数を1増やす"
-              className="rounded-md border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              className="wb-btn-secondary inline-flex h-8 w-8 min-h-0 items-center justify-center p-0"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             {state.filePatches.gearsOverride && (
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'RESET_GEARS' })}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                className="wb-btn-ghost inline-flex items-center gap-1 px-2 text-xs text-[var(--wb-accent)]"
               >
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 段数を戻す
               </button>
             )}
           </div>
         </div>
+
         {gearDisabledReasonJa && (
-          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+          <div className="border-b border-[var(--wb-warn-border)] bg-[var(--wb-warn-bg)] px-4 py-2 text-xs text-[var(--wb-warn)]">
             {gearDisabledReasonJa}
-          </p>
+          </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="divide-y divide-[var(--wb-border-subtle)]">
           <ParamField def={PARAM_DEF_BY_ID.get('dt.gear_r')!} />
           {Array.from({ length: effectiveGearCount }, (_, idx) => {
             const gNum = idx + 1;
@@ -492,45 +521,57 @@ export function PowertrainTab() {
                 />
               );
             }
-            // Newly added gear beyond baseCount
             const addedVal = state.filePatches.gearsOverride?.addedGears[gNum] ?? '';
             const num = parseStrictNumber(addedVal);
             const invalid = addedVal === '' || num === null || num <= 0;
             return (
               <div
                 key={`GEAR_${gNum}`}
-                className={`rounded-lg border p-3 ${
-                  invalid ? 'border-rose-400 bg-rose-50/40' : 'border-indigo-400 bg-indigo-50/30'
+                className={`border-l-[3px] px-4 py-3 ${
+                  invalid
+                    ? 'border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)]/70'
+                    : 'border-l-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/55'
                 }`}
               >
-                <div className="flex items-center gap-1.5">
-                  <label
-                    htmlFor={`added-gear-${gNum}`}
-                    className="text-sm font-semibold text-slate-900"
-                  >
-                    {gNum} 速ギア比（追加）
-                  </label>
-                  <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono">
-                    GEAR_{gNum}
-                  </code>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-baseline gap-2">
+                    <label
+                      htmlFor={`added-gear-${gNum}`}
+                      className="text-sm font-medium text-[var(--wb-text)]"
+                    >
+                      {gNum} 速ギア比（追加）
+                    </label>
+                    {isDetail && (
+                      <code className="font-mono text-xs text-[var(--wb-text-muted)]">
+                        GEAR_{gNum}
+                      </code>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`added-gear-${gNum}`}
+                      type="text"
+                      inputMode="decimal"
+                      spellCheck={false}
+                      aria-invalid={invalid ? 'true' : undefined}
+                      placeholder="例: 0.950"
+                      value={addedVal}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'SET_ADDED_GEAR_VALUE',
+                          gearNumber: gNum,
+                          value: e.target.value,
+                        })
+                      }
+                      className="wb-input w-28 px-2.5 text-right font-mono text-base sm:text-sm"
+                    />
+                    <span className="min-w-[3.25rem] text-xs text-[var(--wb-text-secondary)]">比</span>
+                    <div className="w-8 shrink-0" />
+                  </div>
                 </div>
-                <input
-                  id={`added-gear-${gNum}`}
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="正のギア比を入力（必須）"
-                  value={addedVal}
-                  onChange={(e) =>
-                    dispatch({
-                      type: 'SET_ADDED_GEAR_VALUE',
-                      gearNumber: gNum,
-                      value: e.target.value,
-                    })
-                  }
-                  className="mt-2 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-sm"
-                />
                 {invalid && (
-                  <p className="mt-1 text-xs font-medium text-rose-700">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--wb-danger)]">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     正の数値を入力するまで ZIP 書き出しできません。
                   </p>
                 )}
@@ -541,10 +582,17 @@ export function PowertrainTab() {
         </div>
       </section>
 
-      {/* Differential (LSD) */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">デファレンシャル (LSD)</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {/* Chunk 4: Differential (LSD) */}
+      <section className="wb-sheet overflow-hidden">
+        <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-[var(--wb-text)]">デファレンシャル (LSD)</h2>
+          {isDetail && (
+            <span className="font-mono text-xs text-[var(--wb-text-muted)]">
+              drivetrain.ini [DIFFERENTIAL]
+            </span>
+          )}
+        </div>
+        <div className="divide-y divide-[var(--wb-border-subtle)]">
           <ParamField def={PARAM_DEF_BY_ID.get('dt.diff_power')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('dt.diff_coast')!} />
           <ParamField def={PARAM_DEF_BY_ID.get('dt.diff_preload')!} />
@@ -554,9 +602,12 @@ export function PowertrainTab() {
       {/* Detail Mode Sections */}
       {isDetail && (
         <>
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">エンジン詳細設定（engine.ini）</h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <section className="wb-sheet overflow-hidden">
+            <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--wb-text)]">エンジン詳細設定</h2>
+              <span className="font-mono text-xs text-[var(--wb-text-muted)]">engine.ini</span>
+            </div>
+            <div className="divide-y divide-[var(--wb-border-subtle)]">
               <ParamField def={PARAM_DEF_BY_ID.get('eng.inertia')!} />
               <ParamField def={PARAM_DEF_BY_ID.get('eng.limiter_hz')!} />
               <ParamField def={PARAM_DEF_BY_ID.get('eng.altitude')!} />
@@ -567,11 +618,14 @@ export function PowertrainTab() {
             </div>
           </section>
 
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">
-              駆動方式・ミッション・オートシフター詳細（drivetrain.ini）
-            </h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <section className="wb-sheet overflow-hidden">
+            <div className="wb-sheet-header flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--wb-text)]">
+                駆動方式・ミッション・オートシフター詳細
+              </h2>
+              <span className="font-mono text-xs text-[var(--wb-text-muted)]">drivetrain.ini</span>
+            </div>
+            <div className="divide-y divide-[var(--wb-border-subtle)]">
               <ParamField def={PARAM_DEF_BY_ID.get('dt.traction')!} />
               <ParamField def={PARAM_DEF_BY_ID.get('dt.up_time')!} />
               <ParamField def={PARAM_DEF_BY_ID.get('dt.dn_time')!} />
