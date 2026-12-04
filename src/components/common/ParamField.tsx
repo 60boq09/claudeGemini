@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertCircle, AlertTriangle, HelpCircle, RotateCcw } from 'lucide-react';
 import { parseStrictNumber } from '../../core/codec';
 import {
   convertUiInputToFilePatch,
@@ -12,6 +11,7 @@ import {
   useWorkspaceDispatch,
   useWorkspaceState,
 } from '../../state/WorkspaceContext';
+import { HelpTooltip } from './HelpTooltip';
 
 export interface ParamFieldProps {
   def: ParamDef;
@@ -62,7 +62,6 @@ export function ParamField({
   })();
 
   const [draft, setDraft] = useState(canonicalDisplay);
-  const [showHelp, setShowHelp] = useState(false);
   const isFocusedRef = useRef(false);
 
   // Sync draft on external changes (reset / snapshot / mode switch), NEVER clobbering active typing
@@ -108,17 +107,17 @@ export function ParamField({
 
     return (
       <div
-        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-l-[3px] border-l-transparent bg-[var(--wb-surface-subtle)] px-4 py-2.5 text-sm"
+        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 bg-[var(--win-surface-subtle)] px-4 py-3 text-sm"
         data-param-id={def.id}
         data-param-disabled="true"
       >
         <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-medium text-[var(--wb-text-muted)]">{labelJa}</span>
+          <span className="text-[var(--win-text-secondary)]">{labelJa}</span>
           {isDetail && (
-            <code className="font-mono text-xs text-[var(--wb-text-muted)]">{keyName}</code>
+            <code className="font-mono text-xs text-[var(--win-text-secondary)]">{keyName}</code>
           )}
         </div>
-        <p className="text-xs text-[var(--wb-text-muted)]">{disabledReason}</p>
+        <p className="text-xs text-[var(--win-text-secondary)]">{disabledReason}</p>
       </div>
     );
   }
@@ -131,118 +130,106 @@ export function ParamField({
 
   return (
     <div
-      className={`border-l-[3px] px-4 py-3 transition-colors ${
+      className={`px-4 py-3 transition-colors ${
         hasError
-          ? 'border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)]/70'
+          ? 'bg-[var(--win-danger-bg)]'
           : isEdited
-            ? 'border-l-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/55'
-            : 'border-l-transparent bg-[var(--wb-surface)]'
+            ? 'bg-[var(--win-accent-tint)]'
+            : 'bg-[var(--win-surface)]'
       }`}
       data-param-id={def.id}
       data-param-edited={isEdited ? 'true' : 'false'}
     >
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        {/* Left: Label, optional detail key, help toggle, and extra hint */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        {/* Left: Label, understated help toggle, optional detail INI key */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <label htmlFor={inputId} className="text-sm font-medium text-[var(--wb-text)]">
+            <label htmlFor={inputId} className="text-sm text-[var(--win-text)]">
               {labelJa}
             </label>
-            <button
-              type="button"
-              onClick={() => setShowHelp((v) => !v)}
-              title={def.tooltipJa}
-              aria-label={`${labelJa} の解説を表示`}
-              aria-expanded={showHelp}
-              className={`wb-btn-ghost inline-flex h-6 w-6 min-h-0 items-center justify-center p-0 ${
-                showHelp ? 'bg-[var(--wb-surface-muted)] text-[var(--wb-accent)]' : 'text-[var(--wb-text-muted)]'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <HelpTooltip
+              ariaLabel={`${labelJa} の解説を表示`}
+              tooltipText={def.tooltipJa}
+              cautionText={def.cautionJa}
+              metaCode={`${def.file} [${section}] ${keyName}`}
+              metaNote={`（元の値: ${span.rawValue}${def.unitFile ? ` ${def.unitFile}` : ''}）`}
+            />
             {isDetail && (
-              <code className="font-mono text-xs text-[var(--wb-text-muted)]">{keyName}</code>
+              <code className="font-mono text-xs text-[var(--win-text-secondary)]">{keyName}</code>
             )}
             {isEdited && (
-              <span className="text-xs font-semibold text-[var(--wb-accent)]">変更済</span>
+              <span className="text-xs font-bold text-[var(--win-accent)]">変更済</span>
             )}
           </div>
           {extraHint && (
-            <p className="mt-0.5 text-xs tabular-nums text-[var(--wb-text-secondary)]">
+            <p className="mt-0.5 text-xs tabular-nums text-[var(--win-text-secondary)]">
               {extraHint}
             </p>
           )}
         </div>
 
-        {/* Right: Aligned input / slider / unit / fixed reset slot */}
-        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:justify-end">
+        {/* Right: Native Windows-style controls + unit + reset */}
+        <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:justify-end">
           {def.kind === 'boolean01' ? (
-            <div className="flex items-center gap-2.5">
-              <button
-                id={inputId}
-                type="button"
-                role="switch"
-                aria-checked={draft === '1'}
-                onClick={() => commitUiValue(draft === '1' ? '0' : '1')}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
-                  draft === '1'
-                    ? 'border-[var(--wb-accent)] bg-[var(--wb-accent)]'
-                    : 'border-[var(--wb-border-strong)] bg-[var(--wb-surface-muted)]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                    draft === '1' ? 'translate-x-5.5' : 'translate-x-0.5'
-                  }`}
+            <div className="flex items-center gap-2 sm:w-[272px] sm:justify-end">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--win-text)]">
+                <input
+                  id={inputId}
+                  type="checkbox"
+                  checked={draft === '1'}
+                  onChange={(e) => commitUiValue(e.target.checked ? '1' : '0')}
+                  className="h-4 w-4 cursor-pointer accent-[var(--win-accent)]"
                 />
-              </button>
-              <span className="min-w-[3.75rem] font-mono text-xs font-medium text-[var(--wb-text)]">
-                {draft === '1' ? 'ON (1)' : 'OFF (0)'}
-              </span>
+                <span>{draft === '1' ? '有効 (1)' : '無効 (0)'}</span>
+              </label>
+              <span className="w-[46px] shrink-0" />
             </div>
           ) : def.kind === 'enum' && def.enumOptions ? (
-            <select
-              id={inputId}
-              value={draft}
-              aria-invalid={hasError ? 'true' : undefined}
-              aria-describedby={hasIssues ? issuesId : undefined}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                commitUiValue(e.target.value);
-              }}
-              className="wb-input w-full px-2.5 text-base sm:w-52 sm:text-sm"
-            >
-              {!def.enumOptions.some((o) => o.value === draft) && (
-                <option value={draft}>{draft}（元データ値）</option>
-              )}
-              {def.enumOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.labelJa}
-                </option>
-              ))}
-            </select>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <select
+                id={inputId}
+                value={draft}
+                aria-invalid={hasError ? 'true' : undefined}
+                aria-describedby={hasIssues ? issuesId : undefined}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  commitUiValue(e.target.value);
+                }}
+                className="win-input w-full px-2.5 text-base sm:w-[216px] sm:text-sm"
+              >
+                {!def.enumOptions.some((o) => o.value === draft) && (
+                  <option value={draft}>{draft}（元データ値）</option>
+                )}
+                {def.enumOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.labelJa}
+                  </option>
+                ))}
+              </select>
+              <span className="w-[46px] shrink-0" />
+            </div>
           ) : (
             <>
-              {showSlider && (
-                <input
-                  type="range"
-                  aria-label={`${labelJa} スライダー`}
-                  min={def.sliderMin}
-                  max={def.sliderMax}
-                  step={def.step ?? 1}
-                  value={
-                    sliderNum !== null
-                      ? Math.max(def.sliderMin!, Math.min(def.sliderMax!, sliderNum))
-                      : def.sliderMin
-                  }
-                  onChange={(e) => {
-                    setDraft(e.target.value);
-                    commitUiValue(e.target.value);
-                  }}
-                  className="param-slider w-28 sm:w-32"
-                />
-              )}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2.5 sm:w-[216px] sm:justify-end">
+                {showSlider && (
+                  <input
+                    type="range"
+                    aria-label={`${labelJa} スライダー`}
+                    min={def.sliderMin}
+                    max={def.sliderMax}
+                    step={def.step ?? 1}
+                    value={
+                      sliderNum !== null
+                        ? Math.max(def.sliderMin!, Math.min(def.sliderMax!, sliderNum))
+                        : def.sliderMin
+                    }
+                    onChange={(e) => {
+                      setDraft(e.target.value);
+                      commitUiValue(e.target.value);
+                    }}
+                    className="win-slider w-24 sm:w-[108px]"
+                  />
+                )}
                 <input
                   id={inputId}
                   type="text"
@@ -290,21 +277,21 @@ export function ParamField({
                       commitUiValue(draft);
                     }
                   }}
-                  className={`wb-input px-2.5 py-1 text-base sm:text-sm ${
+                  className={`win-input px-2.5 py-1 text-base tabular-nums sm:text-sm ${
                     def.kind === 'string'
-                      ? 'w-52 text-left'
-                      : 'w-28 text-right font-mono'
+                      ? 'w-48 text-left sm:w-[216px]'
+                      : 'w-24 text-right'
                   }`}
                 />
-                <span className="min-w-[3.25rem] text-xs font-medium text-[var(--wb-text-secondary)]">
-                  {def.unitUi ?? ''}
-                </span>
               </div>
+              <span className="w-[46px] shrink-0 text-xs text-[var(--win-text-secondary)]">
+                {def.unitUi ?? ''}
+              </span>
             </>
           )}
 
-          {/* Fixed-width reset button slot so column alignment never jumps */}
-          <div className="flex w-8 shrink-0 justify-end">
+          {/* Quiet text reset slot */}
+          <div className="flex w-[56px] shrink-0 justify-end">
             {isEdited && section && (
               <button
                 type="button"
@@ -314,47 +301,29 @@ export function ParamField({
                 }}
                 title="元ファイルの値に戻す"
                 aria-label={`${labelJa} を元に戻す`}
-                className="wb-btn-ghost inline-flex h-8 w-8 min-h-0 items-center justify-center p-0 text-[var(--wb-accent)]"
+                className="win-btn-subtle px-1.5 text-xs text-[var(--win-accent)]"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                元に戻す
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Progressive Disclosure Help Note */}
-      {showHelp && (
-        <div className="mt-2.5 max-w-[68ch] rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--wb-text-secondary)]">
-          <p>{def.tooltipJa}</p>
-          {def.cautionJa && (
-            <p className="mt-1 font-semibold text-[var(--wb-warn)]">注意: {def.cautionJa}</p>
-          )}
-          <p className="mt-1 font-mono text-xs text-[var(--wb-text-muted)]">
-            {def.file} [{section}] {keyName}（元値: {span.rawValue}
-            {def.unitFile ? ` ${def.unitFile}` : ''}）
-          </p>
-        </div>
-      )}
-
-      {/* Field-level validation issues (icon + text, never color alone) */}
+      {/* Field-level Validation Issues */}
       {hasIssues && (
-        <div id={issuesId} className="mt-2 space-y-1">
+        <div id={issuesId} className="mt-1.5 space-y-1">
           {fieldIssues.map((iss) => {
             const isErr = iss.origin === 'user-edit' && iss.severity === 'error';
             return (
               <p
                 key={iss.id}
-                className={`flex items-start gap-1.5 text-xs leading-relaxed ${
-                  isErr ? 'font-semibold text-[var(--wb-danger)]' : 'text-[var(--wb-warn)]'
+                className={`text-xs leading-relaxed ${
+                  isErr ? 'font-bold text-[var(--win-danger)]' : 'text-[var(--win-warn)]'
                 }`}
               >
-                {isErr ? (
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>{iss.messageJa}</span>
+                {isErr ? 'エラー：' : '注意：'}
+                {iss.messageJa}
               </p>
             );
           })}

@@ -1,13 +1,4 @@
 import { useState } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronRight,
-  Download,
-  FileCode2,
-  RotateCcw,
-} from 'lucide-react';
 import type { DiffEntry } from '../../core/types';
 import {
   useWorkspaceActions,
@@ -104,72 +95,64 @@ export function ReviewExportTab() {
 
   return (
     <div className="space-y-6">
-      {/* Unified 4-column Status Strip (replaces 4 floating KPI cards) */}
-      <dl className="wb-sheet grid grid-cols-2 divide-x divide-y divide-[var(--wb-border-subtle)] overflow-hidden sm:grid-cols-4 sm:divide-y-0">
+      {/* Compact Summary Strip */}
+      <dl className="win-card grid grid-cols-2 divide-x divide-y divide-[var(--win-divider)] overflow-hidden sm:grid-cols-4 sm:divide-y-0">
         <div className="px-4 py-3">
-          <dt className="text-xs font-medium text-[var(--wb-text-muted)]">変更された項目</dt>
-          <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--wb-text)]">
-            {diffEntries.length} <span className="text-xs font-normal text-[var(--wb-text-muted)]">件</span>
+          <dt className="text-xs text-[var(--win-text-secondary)]">変更された項目</dt>
+          <dd className="mt-0.5 text-lg font-bold tabular-nums text-[var(--win-text)]">
+            {diffEntries.length} <span className="text-xs font-normal text-[var(--win-text-secondary)]">件</span>
           </dd>
         </div>
         <div
           className={`px-4 py-3 ${
-            validation.hasBlockingErrors ? 'bg-[var(--wb-danger-bg)]' : 'bg-[var(--wb-ok-bg)]/60'
+            validation.hasBlockingErrors ? 'bg-[var(--win-danger-bg)]' : ''
           }`}
         >
-          <dt className="text-xs font-medium text-[var(--wb-text-secondary)]">
-            書出ブロックエラー
-          </dt>
+          <dt className="text-xs text-[var(--win-text-secondary)]">書出ブロックエラー</dt>
           <dd
-            className={`mt-1 flex items-baseline gap-1.5 font-mono text-xl font-bold tabular-nums ${
-              validation.hasBlockingErrors ? 'text-[var(--wb-danger)]' : 'text-[var(--wb-ok)]'
+            className={`mt-0.5 flex items-baseline gap-1.5 text-lg font-bold tabular-nums ${
+              validation.hasBlockingErrors ? 'text-[var(--win-danger)]' : 'text-[var(--win-ok)]'
             }`}
           >
             <span>{validation.blockingErrors.length}</span>
-            <span className="font-sans text-xs font-semibold">
+            <span className="text-xs font-bold">
               {validation.hasBlockingErrors ? '件（要修正）' : '件（書出可）'}
             </span>
           </dd>
         </div>
         <div className="px-4 py-3">
-          <dt className="text-xs font-medium text-[var(--wb-text-muted)]">警告（確認後書出可）</dt>
+          <dt className="text-xs text-[var(--win-text-secondary)]">警告</dt>
           <dd
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${
+            className={`mt-0.5 text-lg font-bold tabular-nums ${
               validation.userWarnings.length + validation.baseWarnings.length > 0
-                ? 'text-[var(--wb-warn)]'
-                : 'text-[var(--wb-text)]'
+                ? 'text-[var(--win-warn)]'
+                : 'text-[var(--win-text)]'
             }`}
           >
             {validation.userWarnings.length + validation.baseWarnings.length}{' '}
-            <span className="text-xs font-normal text-[var(--wb-text-muted)]">件</span>
+            <span className="text-xs font-normal text-[var(--win-text-secondary)]">件</span>
           </dd>
         </div>
         <div className="px-4 py-3">
-          <dt className="text-xs font-medium text-[var(--wb-text-muted)]">setup.ini 範囲外（参考）</dt>
-          <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--wb-text)]">
+          <dt className="text-xs text-[var(--win-text-secondary)]">setup.ini 範囲外（参考）</dt>
+          <dd className="mt-0.5 text-lg font-bold tabular-nums text-[var(--win-text)]">
             {setupCheck.items.length}{' '}
-            <span className="text-xs font-normal text-[var(--wb-text-muted)]">件</span>
+            <span className="text-xs font-normal text-[var(--win-text-secondary)]">件</span>
           </dd>
         </div>
       </dl>
 
-      {/* Primary Action Sheet: ZIP Export + Clear AC Install Guide */}
-      <section className="wb-sheet overflow-hidden">
-        <div className="wb-sheet-header flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[var(--wb-text)]">ZIP ファイルの書き出し</h2>
-          <span className="text-xs text-[var(--wb-text-muted)]">
-            未編集ファイル・未編集行は 100% バイト保持
-          </span>
-        </div>
-
-        <div className="p-5 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* ZIP Export & AC Install Guide */}
+      <section>
+        <h3 className="mb-2 text-sm font-bold text-[var(--win-text)]">ZIP ファイルの書き出し</h3>
+        <div className="win-card overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-5">
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-[var(--wb-text-secondary)]">
-                ZIP のフォルダ構成を選択
+              <legend className="text-xs font-bold text-[var(--win-text-secondary)]">
+                フォルダ構成
               </legend>
               <div className="flex flex-wrap gap-x-6 gap-y-2 pt-0.5">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--wb-text)]">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--win-text)]">
                   <input
                     type="radio"
                     name="zip-layout"
@@ -178,27 +161,27 @@ export function ReviewExportTab() {
                     onChange={() =>
                       dispatch({ type: 'SET_ZIP_LAYOUT', layout: 'with-data-folder' })
                     }
-                    className="accent-[var(--wb-accent)]"
+                    className="accent-[var(--win-accent)]"
                   />
                   <span>
-                    <strong>data/ フォルダ入り ZIP（推奨・既定）</strong>
-                    <span className="ml-1.5 font-mono text-xs text-[var(--wb-text-muted)]">
+                    <strong>data/ フォルダ入り ZIP（推奨）</strong>
+                    <span className="ml-1.5 font-mono text-xs text-[var(--win-text-secondary)]">
                       data/car.ini
                     </span>
                   </span>
                 </label>
-                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--wb-text)]">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--win-text)]">
                   <input
                     type="radio"
                     name="zip-layout"
                     value="flat"
                     checked={state.zipLayout === 'flat'}
                     onChange={() => dispatch({ type: 'SET_ZIP_LAYOUT', layout: 'flat' })}
-                    className="accent-[var(--wb-accent)]"
+                    className="accent-[var(--win-accent)]"
                   />
                   <span>
                     <strong>中身のみフラット ZIP</strong>
-                    <span className="ml-1.5 font-mono text-xs text-[var(--wb-text-muted)]">
+                    <span className="ml-1.5 font-mono text-xs text-[var(--win-text-secondary)]">
                       car.ini
                     </span>
                   </span>
@@ -212,63 +195,57 @@ export function ReviewExportTab() {
                 data-testid="export-zip-button"
                 disabled={validation.hasBlockingErrors}
                 onClick={handleDownloadZip}
-                className="wb-btn-primary inline-flex min-h-[42px] items-center gap-2 px-5 text-sm"
+                className="win-btn-primary min-h-[38px] px-5 text-sm"
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
                 ZIP をダウンロード
               </button>
               {validation.hasBlockingErrors && (
-                <p className="text-xs font-semibold text-[var(--wb-danger)]">
-                  編集由来のエラー（{validation.blockingErrors.length} 件）を修正すると書き出せます。
+                <p className="text-xs font-bold text-[var(--win-danger)]">
+                  エラー（{validation.blockingErrors.length} 件）を修正すると書き出せます。
                 </p>
               )}
               {exportSuccessName && (
-                <p
-                  role="status"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--wb-ok)]"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <p role="status" className="text-xs font-bold text-[var(--win-ok)]">
                   {exportSuccessName} をダウンロードしました。
                 </p>
               )}
               {exportError && (
-                <p role="alert" className="text-xs font-semibold text-[var(--wb-danger)]">
+                <p role="alert" className="text-xs font-bold text-[var(--win-danger)]">
                   {exportError}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Dynamic AC Installation Guide (FR-05-4) */}
           <div
             data-testid="ac-install-guide"
-            className="rounded-[4px] border border-[var(--wb-border)] border-l-4 border-l-[var(--wb-accent)] bg-[var(--wb-surface-subtle)] p-4 text-xs leading-relaxed text-[var(--wb-text)]"
+            className="border-t border-[var(--win-divider)] bg-[var(--win-surface-subtle)] px-5 py-4 text-xs leading-relaxed text-[var(--win-text)]"
           >
-            <h3 className="text-sm font-bold text-[var(--wb-text)]">
+            <h4 className="font-bold text-[var(--win-text)]">
               Assetto Corsa への反映手順（
               {state.zipLayout === 'with-data-folder'
                 ? 'data/ フォルダ入り ZIP 用'
                 : '中身のみフラット ZIP 用'}
               ）
-            </h3>
+            </h4>
 
             {state.zipLayout === 'with-data-folder' ? (
-              <ol className="mt-2 max-w-[70ch] list-decimal space-y-1.5 pl-5">
+              <ol className="mt-2 max-w-[72ch] list-decimal space-y-1.5 pl-5">
                 <li>
-                  元に戻せるよう、現在の <code>data</code> フォルダおよび <code>data.acd</code> を別場所へバックアップします。
+                  元に戻せるよう、現在の <code>data</code> フォルダと <code>data.acd</code> を別場所へバックアップします。
                 </li>
                 <li>
                   ダウンロードした ZIP を展開し、中の <strong><code>data</code> フォルダ</strong> を{' '}
                   <code>assettocorsa\content\cars\&lt;車両名&gt;\</code> 直下へ上書きコピーします。
-                  <span className="mt-0.5 block text-[var(--wb-warn)]">
-                    ※Windows の「すべて展開」では ZIP 名フォルダが 1 段作られるため、中にある <code>data</code> フォルダを取り出してください（<code>data\data\</code> の二重化に注意）。
+                  <span className="mt-0.5 block text-[var(--win-warn)]">
+                    Windows の「すべて展開」ではフォルダが 1 段多く作られるため、中にある <code>data</code> フォルダを取り出してください（<code>data\data\</code> の二重化に注意）。
                   </span>
                 </li>
               </ol>
             ) : (
-              <ol className="mt-2 max-w-[70ch] list-decimal space-y-1.5 pl-5">
+              <ol className="mt-2 max-w-[72ch] list-decimal space-y-1.5 pl-5">
                 <li>
-                  元に戻せるよう、現在の <code>data</code> フォルダおよび <code>data.acd</code> を別場所へバックアップします。
+                  元に戻せるよう、現在の <code>data</code> フォルダと <code>data.acd</code> を別場所へバックアップします。
                 </li>
                 <li>
                   ダウンロードした ZIP を展開し、中身の<strong>全ファイル</strong>を{' '}
@@ -277,17 +254,17 @@ export function ReviewExportTab() {
               </ol>
             )}
 
-            <div className="mt-3 max-w-[72ch] space-y-1 border-t border-[var(--wb-border)] pt-2.5 text-[var(--wb-text-secondary)]">
+            <div className="mt-3 max-w-[74ch] space-y-1 border-t border-[var(--win-border)] pt-2.5 text-[var(--win-text-secondary)]">
               <p>
-                <strong className="text-[var(--wb-text)]">① data.acd の扱い（必須）：</strong>
-                <code>data.acd</code> が残っていると AC 本体は展開済み <code>data</code> フォルダを読み込みません。<code>data.acd.bak</code> へリネーム退避するか、Content Manager の「Pack Data」で再パックしてください。
+                <strong className="text-[var(--win-text)]">1. data.acd の扱い：</strong>
+                <code>data.acd</code> が残っていると AC 本体は展開済み <code>data</code> を読み込みません。<code>data.acd.bak</code> へリネーム退避するか、Content Manager の「Pack Data」で再パックしてください。
               </p>
               <p>
-                <strong className="text-[var(--wb-text)]">② オンライン走行：</strong>
+                <strong className="text-[var(--win-text)]">2. オンライン走行：</strong>
                 チェックサムが変わるため、サーバー側・参加者全員に同じファイルを反映してください。
               </p>
               <p>
-                <strong className="text-[var(--wb-text)]">③ 反映確認：</strong>
+                <strong className="text-[var(--win-text)]">3. 反映確認：</strong>
                 AC 起動後、Showroom や Car Physics / Suspension アプリで数値変更を確認できます。
               </p>
             </div>
@@ -303,13 +280,12 @@ export function ReviewExportTab() {
           {validation.blockingErrors.length > 0 && (
             <div
               role="alert"
-              className="rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] p-4"
+              className="rounded border border-[var(--win-danger-border)] bg-[var(--win-danger-bg)] p-4"
             >
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[var(--wb-danger)]">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <h3 className="text-xs font-bold text-[var(--win-danger)]">
                 編集由来のエラー（書き出し前に修正が必要: {validation.blockingErrors.length} 件）
               </h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--wb-text)]">
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--win-text)]">
                 {validation.blockingErrors.map((e) => (
                   <li key={e.id}>
                     <code>{e.file}</code>
@@ -322,12 +298,11 @@ export function ReviewExportTab() {
           )}
 
           {validation.userWarnings.length > 0 && (
-            <div className="rounded-[4px] border border-[var(--wb-warn-border)] border-l-4 border-l-[#b4690e] bg-[var(--wb-warn-bg)] p-4">
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[var(--wb-warn)]">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] p-4">
+              <h3 className="text-xs font-bold text-[var(--win-warn)]">
                 編集項目に関する警告（確認のうえ書き出し可能: {validation.userWarnings.length} 件）
               </h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--wb-text)]">
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--win-text)]">
                 {validation.userWarnings.map((w) => (
                   <li key={w.id}>
                     <code>{w.file}</code>
@@ -339,15 +314,11 @@ export function ReviewExportTab() {
           )}
 
           {validation.baseWarnings.length > 0 && (
-            <details className="wb-disclosure wb-sheet group p-4">
-              <summary className="flex items-center gap-2 text-sm font-semibold text-[var(--wb-text)]">
-                <ChevronRight
-                  className="h-4 w-4 text-[var(--wb-text-muted)] transition-transform group-open:rotate-90"
-                  aria-hidden="true"
-                />
-                元データ由来の読込時警告（{validation.baseWarnings.length} 件・書き出しはブロックしません）
+            <details className="win-disclosure win-card p-4">
+              <summary className="text-xs font-bold text-[var(--win-text)]">
+                元データ由来の読込時警告（{validation.baseWarnings.length} 件・書き出しブロックなし）
               </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-9 text-xs leading-relaxed text-[var(--wb-text-secondary)]">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--win-text-secondary)]">
                 {validation.baseWarnings.map((w) => (
                   <li key={w.id}>
                     <code>{w.file}</code>
@@ -360,28 +331,26 @@ export function ReviewExportTab() {
         </section>
       )}
 
-      {/* setup.ini Read-Only Consistency Check */}
+      {/* setup.ini Consistency Check */}
       {setupCheck.hasSetupIni && (
-        <section data-testid="setup-check-section" className="wb-sheet overflow-hidden">
-          <div className="wb-sheet-header flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--wb-text)]">
-              setup.ini 範囲整合チェック（読取専用・参考）
-            </h2>
-            <span className="text-xs text-[var(--wb-text-muted)]">
-              書き出しブロックなし・ゲーム内セットアップ画面でのクランプ注意
-            </span>
-          </div>
-
-          <div className="p-4 space-y-3 text-xs">
+        <section data-testid="setup-check-section">
+          <h3 className="mb-2 text-sm font-bold text-[var(--win-text)]">
+            setup.ini 範囲整合チェック（参考）
+          </h3>
+          <div className="win-card divide-y divide-[var(--win-divider)] overflow-hidden text-xs">
             {changedSetupItems.length > 0 && (
-              <div className="rounded-[4px] border border-[var(--wb-warn-border)] border-l-4 border-l-[#b4690e] bg-[var(--wb-warn-bg)] p-3.5">
-                <h3 className="font-bold text-[var(--wb-warn)]">
+              <div className="bg-[var(--win-warn-bg)] p-4">
+                <h4 className="font-bold text-[var(--win-warn)]">
                   今回の変更で範囲外になった項目（{changedSetupItems.length} 件）
-                </h3>
-                <ul className="mt-1.5 space-y-1 leading-relaxed text-[var(--wb-text)]">
+                </h4>
+                <ul className="mt-1.5 space-y-1 leading-relaxed text-[var(--win-text)]">
                   {changedSetupItems.map((it) => (
                     <li key={it.id}>
-                      <strong>{it.labelJa}</strong>（現在値: <span className="font-mono tabular-nums">{it.currentValue} {it.unit}</span>）— {it.messageJa}
+                      <strong>{it.labelJa}</strong>（現在値:{' '}
+                      <span className="tabular-nums">
+                        {it.currentValue} {it.unit}
+                      </span>
+                      ）— {it.messageJa}
                     </li>
                   ))}
                 </ul>
@@ -389,14 +358,18 @@ export function ReviewExportTab() {
             )}
 
             {baseSetupItems.length > 0 && (
-              <div className="rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] p-3.5">
-                <h3 className="font-bold text-[var(--wb-text)]">
+              <div className="bg-[var(--win-surface-subtle)] p-4">
+                <h4 className="font-bold text-[var(--win-text)]">
                   元データから範囲外だった項目（参考・{baseSetupItems.length} 件）
-                </h3>
-                <ul className="mt-1.5 space-y-1 leading-relaxed text-[var(--wb-text-secondary)]">
+                </h4>
+                <ul className="mt-1.5 space-y-1 leading-relaxed text-[var(--win-text-secondary)]">
                   {baseSetupItems.map((it) => (
                     <li key={it.id}>
-                      <strong>{it.labelJa}</strong>（現在値: <span className="font-mono tabular-nums">{it.currentValue} {it.unit}</span>）— {it.messageJa}
+                      <strong>{it.labelJa}</strong>（現在値:{' '}
+                      <span className="tabular-nums">
+                        {it.currentValue} {it.unit}
+                      </span>
+                      ）— {it.messageJa}
                     </li>
                   ))}
                 </ul>
@@ -404,14 +377,13 @@ export function ReviewExportTab() {
             )}
 
             {changedSetupItems.length === 0 && baseSetupItems.length === 0 && (
-              <p className="flex items-center gap-1.5 font-medium text-[var(--wb-ok)]">
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <p className="px-4 py-3 font-bold text-[var(--win-ok)]">
                 比較対象項目はすべて setup.ini の設定範囲内です。
               </p>
             )}
 
             {setupCheck.notes.length > 0 && (
-              <ul className="list-disc space-y-0.5 pl-5 text-[var(--wb-text-muted)]">
+              <ul className="list-disc space-y-0.5 px-8 py-3 text-[var(--win-text-secondary)]">
                 {setupCheck.notes.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}
@@ -422,292 +394,286 @@ export function ReviewExportTab() {
       )}
 
       {/* Structured Diff Table */}
-      <section className="wb-sheet overflow-hidden">
-        <div className="wb-sheet-header flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[var(--wb-text)]">
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[var(--win-text)]">
             変更差分一覧（<span className="tabular-nums">{diffEntries.length}</span> 件）
-          </h2>
+          </h3>
           {diffEntries.length > 0 && (
             <button
               type="button"
               onClick={() => setConfirmResetAll(true)}
-              className="wb-btn-danger-text inline-flex items-center gap-1 px-2.5 text-xs"
+              className="win-btn-danger-text px-2 text-xs"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               すべての変更をリセット
             </button>
           )}
         </div>
 
-        {diffEntries.length === 0 ? (
-          <p className="p-4 text-sm text-[var(--wb-text-secondary)]">
-            まだ変更はありません（このまま書き出すと全ファイル 100% バイト一致で出力されます）。
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs tabular-nums">
-              <thead>
-                <tr className="border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] text-[var(--wb-text-secondary)]">
-                  <th className="px-4 py-2.5 font-semibold">ファイル</th>
-                  <th className="px-4 py-2.5 font-semibold">項目 / キー</th>
-                  <th className="px-4 py-2.5 font-semibold">変更前</th>
-                  <th className="px-4 py-2.5 font-semibold">変更後</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--wb-border-subtle)]">
-                {diffEntries.map((entry, idx) => {
-                  if (entry.kind === 'ini-key') {
+        <div className="win-card overflow-hidden">
+          {diffEntries.length === 0 ? (
+            <p className="px-4 py-3.5 text-sm text-[var(--win-text-secondary)]">
+              まだ変更はありません。
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs tabular-nums">
+                <thead>
+                  <tr className="border-b border-[var(--win-border)] bg-[var(--win-surface-subtle)] text-[var(--win-text-secondary)]">
+                    <th className="px-4 py-2.5 font-bold">ファイル</th>
+                    <th className="px-3 py-2.5 font-bold">項目 / キー</th>
+                    <th className="px-3 py-2.5 font-bold">変更前</th>
+                    <th className="px-3 py-2.5 font-bold">変更後</th>
+                    <th className="px-4 py-2.5 text-right font-bold">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--win-divider)]">
+                  {diffEntries.map((entry, idx) => {
+                    if (entry.kind === 'ini-key') {
+                      return (
+                        <tr key={`${entry.file}-${entry.section}-${entry.key}-${idx}`}>
+                          <td className="px-4 py-2.5 text-[var(--win-text-secondary)]">
+                            {entry.file}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span className="font-bold text-[var(--win-text)]">
+                              {entry.labelJa}
+                            </span>
+                            <span className="ml-2 font-mono text-xs text-[var(--win-text-secondary)]">
+                              [{entry.section}] {entry.key}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-[var(--win-text-secondary)]">
+                            {entry.beforeDisplay}
+                            <span className="block font-mono text-xs text-[var(--win-text-secondary)]">
+                              {entry.beforeRaw}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-accent)]">
+                            {entry.afterDisplay}
+                            <span className="block font-mono text-xs font-normal text-[var(--win-text-secondary)]">
+                              {entry.afterRaw}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleResetDiffEntry(entry)}
+                              className="win-btn-secondary min-h-[28px] px-2.5 text-xs"
+                            >
+                              戻す
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    if (entry.kind === 'gear-count') {
+                      return (
+                        <tr key={`gear-count-${idx}`}>
+                          <td className="px-4 py-2.5 text-[var(--win-text-secondary)]">
+                            drivetrain.ini
+                          </td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-text)]">
+                            前進ギア段数 ([GEARS] COUNT)
+                          </td>
+                          <td className="px-3 py-2.5">{entry.beforeCount} 段</td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-accent)]">
+                            {entry.afterCount} 段
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleResetDiffEntry(entry)}
+                              className="win-btn-secondary min-h-[28px] px-2.5 text-xs"
+                            >
+                              段数を戻す
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    if (entry.kind === 'gear-line') {
+                      return (
+                        <tr key={`gear-line-${entry.gearNumber}-${idx}`}>
+                          <td className="px-4 py-2.5 text-[var(--win-text-secondary)]">
+                            drivetrain.ini
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span className="font-bold text-[var(--win-text)]">
+                              GEAR_{entry.gearNumber} 行の{entry.action === 'added' ? '追加' : '削除'}
+                            </span>
+                            {entry.eofNewlineException && (
+                              <span className="ml-2 text-xs text-[var(--win-warn)]">
+                                (末尾改行例外適用)
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 text-[var(--win-text-secondary)]">
+                            {entry.beforeRaw ?? '—'}
+                          </td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-accent)]">
+                            {entry.action === 'deleted' ? '(行削除)' : entry.afterRaw}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleResetDiffEntry(entry)}
+                              className="win-btn-secondary min-h-[28px] px-2.5 text-xs"
+                            >
+                              戻す
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    if (entry.kind === 'lut-loss-meta') {
+                      return (
+                        <tr key={`lut-loss-${idx}`} className="bg-[var(--win-accent-tint)]">
+                          <td className="px-4 py-2.5 text-[var(--win-text-secondary)]">
+                            {entry.file}
+                          </td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-text)]">
+                            駆動損失控除
+                          </td>
+                          <td className="px-3 py-2.5">控除なし</td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-accent)]">
+                            −{entry.drivetrainLossPct}%（ホイール実効値として書出）
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                dispatch({ type: 'SET_LUT_DRIVETRAIN_LOSS', lossPct: null })
+                              }
+                              className="win-btn-secondary min-h-[28px] px-2.5 text-xs"
+                            >
+                              控除取消
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    if (entry.kind === 'lut-row') {
+                      return (
+                        <tr key={`lut-row-${entry.rowIndex}-${idx}`}>
+                          <td className="px-4 py-2.5 text-[var(--win-text-secondary)]">
+                            {entry.file}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            トルクカーブ 行 {entry.rowIndex + 1}
+                          </td>
+                          <td className="px-3 py-2.5 text-[var(--win-text-secondary)]">
+                            {entry.beforeX} | {entry.beforeY}
+                          </td>
+                          <td className="px-3 py-2.5 font-bold text-[var(--win-accent)]">
+                            {entry.afterX} | {entry.afterY}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleResetDiffEntry(entry)}
+                              className="win-btn-secondary min-h-[28px] px-2.5 text-xs"
+                            >
+                              LUT 戻す
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    }
+
                     return (
-                      <tr key={`${entry.file}-${entry.section}-${entry.key}-${idx}`}>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
+                      <tr key={`lut-recon-${idx}`} className="bg-[var(--win-warn-bg)]">
+                        <td className="px-4 py-2.5 align-top text-[var(--win-text-secondary)]">
                           {entry.file}
                         </td>
-                        <td className="px-4 py-2.5">
-                          <span className="font-semibold text-[var(--wb-text)]">
-                            {entry.labelJa}
+                        <td className="px-3 py-2.5 align-top">
+                          <span className="font-bold text-[var(--win-text)]">
+                            LUT 再構成あり（{entry.beforeRows.length} 点 → {entry.afterRows.length} 点）
                           </span>
-                          <span className="ml-2 font-mono text-xs text-[var(--wb-text-muted)]">
-                            [{entry.section}] {entry.key}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          {entry.beforeDisplay}
-                          <span className="block text-xs text-[var(--wb-text-muted)]">
-                            {entry.beforeRaw}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[var(--wb-accent)]">
-                          {entry.afterDisplay}
-                          <span className="block text-xs font-normal text-[var(--wb-text-secondary)]">
-                            {entry.afterRaw}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleResetDiffEntry(entry)}
-                            className="wb-btn-secondary inline-flex min-h-[28px] items-center gap-1 px-2.5 text-xs"
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            戻す
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  if (entry.kind === 'gear-count') {
-                    return (
-                      <tr key={`gear-count-${idx}`}>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          drivetrain.ini
-                        </td>
-                        <td className="px-4 py-2.5 font-semibold text-[var(--wb-text)]">
-                          前進ギア段数 ([GEARS] COUNT)
-                        </td>
-                        <td className="px-4 py-2.5 font-mono">{entry.beforeCount} 段</td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[var(--wb-accent)]">
-                          {entry.afterCount} 段
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleResetDiffEntry(entry)}
-                            className="wb-btn-secondary inline-flex min-h-[28px] items-center gap-1 px-2.5 text-xs"
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            段数を戻す
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  if (entry.kind === 'gear-line') {
-                    return (
-                      <tr key={`gear-line-${entry.gearNumber}-${idx}`}>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          drivetrain.ini
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span className="font-semibold text-[var(--wb-text)]">
-                            GEAR_{entry.gearNumber} 行の{entry.action === 'added' ? '追加' : '削除'}
-                          </span>
-                          {entry.eofNewlineException && (
-                            <span className="ml-2 text-xs font-medium text-[var(--wb-warn)]">
-                              (末尾改行例外適用)
+                          {entry.drivetrainLossPct !== null && (
+                            <span className="mt-1 block text-[var(--win-accent)]">
+                              駆動損失控除 −{entry.drivetrainLossPct}% 適用済み
+                            </span>
+                          )}
+                          {(entry.droppedCommentsCount > 0 ||
+                            entry.droppedBlankOrMalformedCount > 0) && (
+                            <span className="mt-1 block text-[var(--win-warn)]">
+                              行間コメント {entry.droppedCommentsCount} 件・空行/不正行{' '}
+                              {entry.droppedBlankOrMalformedCount} 件は整理されます。
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          {entry.beforeRaw ?? '—'}
+                        <td className="px-3 py-2.5 align-top text-[var(--win-text-secondary)]">
+                          {entry.beforeRows.slice(0, 6).map((r, i) => (
+                            <div key={i}>
+                              {r.x} | {r.y}
+                            </div>
+                          ))}
+                          {entry.beforeRows.length > 6 && (
+                            <div className="text-[var(--win-text-secondary)]">
+                              ...他 {entry.beforeRows.length - 6} 行
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[var(--wb-accent)]">
-                          {entry.action === 'deleted' ? '(行削除)' : entry.afterRaw}
+                        <td className="px-3 py-2.5 align-top font-bold text-[var(--win-accent)]">
+                          {entry.afterRows.slice(0, 6).map((r, i) => (
+                            <div key={i}>
+                              {r.x} | {r.y}
+                            </div>
+                          ))}
+                          {entry.afterRows.length > 6 && (
+                            <div className="text-[var(--win-text-secondary)]">
+                              ...他 {entry.afterRows.length - 6} 行
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-right align-top">
                           <button
                             type="button"
                             onClick={() => handleResetDiffEntry(entry)}
-                            className="wb-btn-secondary inline-flex min-h-[28px] items-center gap-1 px-2.5 text-xs"
+                            className="win-btn-secondary min-h-[28px] px-2.5 text-xs"
                           >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            戻す
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  if (entry.kind === 'lut-loss-meta') {
-                    return (
-                      <tr key={`lut-loss-${idx}`} className="bg-[var(--wb-accent-subtle)]/40">
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          {entry.file}
-                        </td>
-                        <td className="px-4 py-2.5 font-semibold text-[var(--wb-text)]">
-                          駆動損失控除（非破壊書出変換）
-                        </td>
-                        <td className="px-4 py-2.5">控除なし</td>
-                        <td className="px-4 py-2.5 font-semibold text-[var(--wb-accent)]">
-                          −{entry.drivetrainLossPct}%（ホイール実効値として書出）
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              dispatch({ type: 'SET_LUT_DRIVETRAIN_LOSS', lossPct: null })
-                            }
-                            className="wb-btn-secondary inline-flex min-h-[28px] items-center gap-1 px-2.5 text-xs"
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            控除取消
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  if (entry.kind === 'lut-row') {
-                    return (
-                      <tr key={`lut-row-${entry.rowIndex}-${idx}`}>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          {entry.file}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          トルクカーブ 行 {entry.rowIndex + 1}（行パッチ）
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-[var(--wb-text-secondary)]">
-                          {entry.beforeX} | {entry.beforeY}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[var(--wb-accent)]">
-                          {entry.afterX} | {entry.afterY}
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleResetDiffEntry(entry)}
-                            className="wb-btn-secondary inline-flex min-h-[28px] items-center gap-1 px-2.5 text-xs"
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
                             LUT 戻す
                           </button>
                         </td>
                       </tr>
                     );
-                  }
-
-                  return (
-                    <tr key={`lut-recon-${idx}`} className="bg-[var(--wb-warn-bg)]/60">
-                      <td className="px-4 py-2.5 align-top font-mono text-[var(--wb-text-secondary)]">
-                        {entry.file}
-                      </td>
-                      <td className="px-4 py-2.5 align-top">
-                        <span className="font-semibold text-[var(--wb-text)]">
-                          LUT 再構成あり（{entry.beforeRows.length} 点 → {entry.afterRows.length} 点）
-                        </span>
-                        {entry.drivetrainLossPct !== null && (
-                          <span className="mt-1 block text-[var(--wb-accent)]">
-                            駆動損失控除 −{entry.drivetrainLossPct}% 適用済み
-                          </span>
-                        )}
-                        {(entry.droppedCommentsCount > 0 ||
-                          entry.droppedBlankOrMalformedCount > 0) && (
-                          <span className="mt-1 block text-[var(--wb-warn)]">
-                            ※行間コメント {entry.droppedCommentsCount} 件・空行/不正行{' '}
-                            {entry.droppedBlankOrMalformedCount} 件は整理されます（先頭・末尾コメントは保持）。
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 align-top font-mono text-[var(--wb-text-secondary)]">
-                        {entry.beforeRows.slice(0, 6).map((r, i) => (
-                          <div key={i}>
-                            {r.x} | {r.y}
-                          </div>
-                        ))}
-                        {entry.beforeRows.length > 6 && (
-                          <div className="text-[var(--wb-text-muted)]">
-                            ...他 {entry.beforeRows.length - 6} 行
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 align-top font-mono font-semibold text-[var(--wb-accent)]">
-                        {entry.afterRows.slice(0, 6).map((r, i) => (
-                          <div key={i}>
-                            {r.x} | {r.y}
-                          </div>
-                        ))}
-                        {entry.afterRows.length > 6 && (
-                          <div className="text-[var(--wb-text-muted)]">
-                            ...他 {entry.afterRows.length - 6} 行
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-right align-top">
-                        <button
-                          type="button"
-                          onClick={() => handleResetDiffEntry(entry)}
-                          className="wb-btn-secondary inline-flex min-h-[28px] items-center gap-1 px-2.5 text-xs"
-                        >
-                          <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                          LUT 戻す
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Detail Mode Only: Preview error alert */}
       {state.editMode === 'detail' && previewError && (
         <div
           role="alert"
-          className="rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] p-4 text-xs text-[var(--wb-text)]"
+          className="rounded border border-[var(--win-danger-border)] bg-[var(--win-danger-bg)] p-4 text-xs text-[var(--win-text)]"
         >
-          <p className="font-bold text-[var(--wb-danger)]">生テキストプレビューの生成に失敗しました</p>
+          <p className="font-bold text-[var(--win-danger)]">生テキストプレビューの生成に失敗しました</p>
           <p className="mt-0.5">{previewError}</p>
         </div>
       )}
 
-      {/* Detail Mode Only: Raw File Text Preview & Single-File Download */}
+      {/* Detail Mode Only: Raw File Text Preview */}
       {state.editMode === 'detail' && filePreviews && filePreviews.length > 0 && (
-        <section className="wb-sheet overflow-hidden">
-          <div className="wb-sheet-header flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-sm font-bold text-[var(--wb-text)]">
-              <FileCode2 className="h-4 w-4 text-[var(--wb-accent)]" aria-hidden="true" />
-              生テキストプレビュー・単体ダウンロード（詳細モード）
-            </h2>
+        <section>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[var(--win-text)]">
+              生テキストプレビュー・単体保存
+            </h3>
             <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="プレビュー対象ファイル"
                 value={activePreview?.file ?? ''}
                 onChange={(e) => setSelectedPreviewFile(e.target.value)}
-                className="wb-input min-h-[30px] px-2.5 font-mono text-xs"
+                className="win-input min-h-[28px] px-2 font-mono text-xs"
               >
                 {filePreviews.map((p) => (
                   <option key={p.file} value={p.file}>
@@ -725,9 +691,8 @@ export function ReviewExportTab() {
                       'application/octet-stream'
                     )
                   }
-                  className="wb-btn-secondary inline-flex min-h-[30px] items-center gap-1 px-2.5 text-xs"
+                  className="win-btn-secondary min-h-[28px] px-3 text-xs"
                 >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   このファイルを単体保存
                 </button>
               )}
@@ -735,32 +700,29 @@ export function ReviewExportTab() {
           </div>
 
           {activePreview && (
-            <div className="p-4 space-y-2.5">
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-[var(--wb-text-secondary)]">
+            <div className="win-card space-y-2.5 p-4">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-[var(--win-text-secondary)]">
                 <span>
-                  文字コード: <strong className="font-mono">{activePreview.encoding}</strong>
+                  文字コード: <strong>{activePreview.encoding}</strong>
                   {activePreview.hasBom ? ' (BOM あり)' : ''}
                 </span>
                 <span>
-                  改行:{' '}
-                  <strong className="font-mono">
-                    {activePreview.majorityEol === '\r\n' ? 'CRLF' : 'LF'}
-                  </strong>
+                  改行: <strong>{activePreview.majorityEol === '\r\n' ? 'CRLF' : 'LF'}</strong>
                 </span>
                 <span>
                   末尾改行: <strong>{activePreview.hasTrailingNewline ? 'あり' : 'なし'}</strong>
                 </span>
                 <span>
-                  サイズ: <strong className="font-mono">{activePreview.bytes.byteLength} B</strong>
+                  サイズ: <strong>{activePreview.bytes.byteLength} B</strong>
                 </span>
               </div>
 
               {activePreview.previewText !== null ? (
-                <pre className="max-h-96 overflow-auto rounded-[4px] border border-[var(--wb-border)] bg-[#1f2328] p-3.5 font-mono text-xs leading-relaxed text-[#e6edf3]">
+                <pre className="max-h-96 overflow-auto rounded border border-[var(--win-border)] bg-[#fafafa] p-3.5 font-mono text-xs leading-relaxed text-[var(--win-text)]">
                   {activePreview.previewText}
                 </pre>
               ) : (
-                <p className="rounded-[4px] border border-[var(--wb-warn-border)] bg-[var(--wb-warn-bg)] p-3 text-xs text-[var(--wb-warn)]">
+                <p className="rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] p-3 text-xs text-[var(--win-warn)]">
                   未対応の文字コードまたはバイナリファイルのためテキストプレビューを表示できません（元バイト列はそのまま保持されます）。
                 </p>
               )}

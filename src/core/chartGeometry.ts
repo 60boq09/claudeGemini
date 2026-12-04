@@ -64,26 +64,26 @@ export function computeCgSideViewGeometry(params: {
   frontWheelRadiusM?: number;
   rearWheelRadiusM?: number;
 }): CgSideViewGeometry {
-  const viewWidth = 520;
-  const viewHeight = 190;
-  const groundY = 148;
+  const viewWidth = 560;
+  const viewHeight = 212;
+  const groundY = 156;
   const wb = Number.isFinite(params.wheelbaseM) && params.wheelbaseM > 0 ? params.wheelbaseM : 1.58;
   const cg = Math.max(0, Math.min(1, Number.isFinite(params.cgLocation) ? params.cgLocation : 0.47));
 
   // Front axle on LEFT (car facing left), Rear axle on RIGHT
-  const maxSpanPx = 300;
+  const maxSpanPx = 330;
   const scalePxPerM = maxSpanPx / Math.max(wb, 1.3);
-  const wbPx = Math.min(maxSpanPx, Math.max(180, wb * scalePxPerM));
+  const wbPx = Math.min(maxSpanPx, Math.max(195, wb * scalePxPerM));
   const centerX = viewWidth / 2;
   const frontAxleX = centerX - wbPx / 2;
   const rearAxleX = centerX + wbPx / 2;
 
   const avgR = ((params.frontWheelRadiusM ?? 0.23) + (params.rearWheelRadiusM ?? 0.23)) / 2;
-  const wheelRadiusPx = Math.max(22, Math.min(34, avgR * scalePxPerM * 0.72));
+  const wheelRadiusPx = Math.max(24, Math.min(36, avgR * scalePxPerM * 0.72));
 
   // Front weight share = distance_from_rear / wheelbase => distance_from_front = (1 - cg) * wheelbase
   const cgX = frontAxleX + (1 - cg) * (rearAxleX - frontAxleX);
-  const cgY = groundY - wheelRadiusPx - 14;
+  const cgY = groundY - wheelRadiusPx - 16;
 
   const wheelbaseMm = wb * 1000;
   const distFromFrontMm = (1 - cg) * wheelbaseMm;

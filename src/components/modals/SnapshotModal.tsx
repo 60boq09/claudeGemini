@@ -1,14 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  BookmarkPlus,
-  CheckCircle2,
-  Download,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
-import {
   MAX_SNAPSHOT_BYTES,
   parseAndEvaluateSnapshotJson,
   serializeSnapshotExportJson,
@@ -116,82 +107,79 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#1f2328]/45 p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-[6px] border border-[var(--wb-border)] bg-[var(--wb-surface)] shadow-lg">
-        <div className="flex items-center justify-between border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-t-[5px]">
-          <h2 id={titleId} className="text-sm font-bold text-[var(--wb-text)]">
-            セッティング・スナップショット管理（JSON 共有）
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md">
+        <div className="flex items-center justify-between border-b border-[var(--win-border)] px-6 py-4">
+          <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
+            スナップショット管理
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="wb-btn-ghost inline-flex h-7 w-7 min-h-0 items-center justify-center p-0"
+            className="win-btn-subtle inline-flex h-7 w-7 min-h-0 items-center justify-center p-0 text-base leading-none"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            ×
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
-          {/* Import Confirmation Preview (AC-06-3) */}
+        <div className="flex-1 divide-y divide-[var(--win-border)] overflow-y-auto overscroll-contain">
           {pendingEval ? (
             <div
               data-testid="snapshot-import-preview"
-              className="space-y-4 rounded-[4px] border border-[var(--wb-accent-border)] bg-[var(--wb-accent-subtle)]/50 p-4 text-xs"
+              className="space-y-4 p-6 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[var(--wb-text)]">
-                  インポート適用前の確認: {pendingEval.snapshot.name}
+                <h3 className="text-sm font-bold text-[var(--win-text)]">
+                  適用前の確認: {pendingEval.snapshot.name}
                 </h3>
                 {pendingEval.baseHashMatches ? (
-                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--wb-ok)]">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="font-bold text-[var(--win-ok)]">
                     ベース車両一致 (baseHash 一致)
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--wb-warn)]">
-                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="font-bold text-[var(--win-warn)]">
                     別ベース車両 (baseHash 不一致)
                   </span>
                 )}
               </div>
 
               {pendingEval.snapshot.memo && (
-                <p className="text-[var(--wb-text-secondary)]">メモ: {pendingEval.snapshot.memo}</p>
+                <p className="text-[var(--win-text-secondary)]">メモ: {pendingEval.snapshot.memo}</p>
               )}
 
               {pendingEval.requiresDoubleLossGuard && pendingEval.doubleLossWarningJa && (
-                <div className="rounded-[4px] border border-[var(--wb-warn-border)] bg-[var(--wb-warn-bg)] p-3 space-y-2">
-                  <p className="font-semibold text-[var(--wb-warn)]">
+                <div className="space-y-2 rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] p-3.5">
+                  <p className="font-bold text-[var(--win-warn)]">
                     {pendingEval.doubleLossWarningJa}
                   </p>
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--wb-text)]">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--win-text)]">
                     <input
                       type="checkbox"
                       checked={applyLossChecked}
                       onChange={(e) => setApplyLossChecked(e.target.checked)}
-                      className="accent-[var(--wb-accent)]"
+                      className="h-4 w-4 accent-[var(--win-accent)]"
                     />
                     <span>
-                      駆動損失控除（{pendingEval.snapshot.filePatches.lutEdit?.drivetrainLossPct}%）を再適用する（既定 OFF）
+                      駆動損失控除（{pendingEval.snapshot.filePatches.lutEdit?.drivetrainLossPct}%）を再適用する（既定オフ）
                     </span>
                   </label>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface)] p-3">
-                  <h4 className="font-bold text-[var(--wb-ok)]">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded border border-[var(--win-border)] bg-[var(--win-surface-subtle)] p-3.5">
+                  <h4 className="font-bold text-[var(--win-ok)]">
                     適用可能項目（{pendingEval.applicableItems.length} 件）
                   </h4>
                   {pendingEval.applicableItems.length === 0 ? (
-                    <p className="mt-1 text-[var(--wb-text-muted)]">適用可能な変更はありません。</p>
+                    <p className="mt-1 text-[var(--win-text-secondary)]">適用可能な変更はありません。</p>
                   ) : (
-                    <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto text-[var(--wb-text-secondary)]">
+                    <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto text-[var(--win-text)]">
                       {pendingEval.applicableItems.map((it, i) => (
                         <li key={i}>
                           <strong>{it.target}</strong>: {it.descriptionJa}
@@ -201,14 +189,14 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                   )}
                 </div>
 
-                <div className="rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface)] p-3">
-                  <h4 className="font-bold text-[var(--wb-warn)]">
+                <div className="rounded border border-[var(--win-border)] bg-[var(--win-surface-subtle)] p-3.5">
+                  <h4 className="font-bold text-[var(--win-warn)]">
                     適用不可項目（除外: {pendingEval.inapplicableItems.length} 件）
                   </h4>
                   {pendingEval.inapplicableItems.length === 0 ? (
-                    <p className="mt-1 text-[var(--wb-text-muted)]">除外された項目はありません。</p>
+                    <p className="mt-1 text-[var(--win-text-secondary)]">除外された項目はありません。</p>
                   ) : (
-                    <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto text-[var(--wb-text-secondary)]">
+                    <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto text-[var(--win-text)]">
                       {pendingEval.inapplicableItems.map((it, i) => (
                         <li key={i}>
                           <strong>{it.target}</strong>: {it.reasonJa}
@@ -219,11 +207,11 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-1">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setPendingEval(null)}
-                  className="wb-btn-secondary px-3 text-xs"
+                  className="win-btn-secondary px-4 text-xs"
                 >
                   キャンセル
                 </button>
@@ -231,7 +219,7 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                   type="button"
                   data-testid="confirm-apply-snapshot-button"
                   onClick={handleConfirmApply}
-                  className="wb-btn-primary px-4 text-xs"
+                  className="win-btn-primary px-4 text-xs"
                 >
                   確認して適用する
                 </button>
@@ -239,15 +227,14 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
             </div>
           ) : (
             <>
-              {/* Save Current Patches as Snapshot */}
-              <section className="rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] p-4 space-y-3">
-                <h3 className="text-xs font-bold text-[var(--wb-text)]">
-                  現在の編集内容（<span className="tabular-nums">{derived.changeCount}</span> 件の変更）をスナップショット保存
+              <section className="space-y-3 p-6">
+                <h3 className="text-sm font-bold text-[var(--win-text)]">
+                  現在の変更（<span className="tabular-nums">{derived.changeCount}</span> 件）を保存
                 </h3>
-                <p className="text-xs leading-relaxed text-[var(--wb-text-secondary)]">
-                  JSON には変更差分と軽量メタデータのみが含まれ、ベース車両本体は含まれません。
+                <p className="text-xs leading-relaxed text-[var(--win-text-secondary)]">
+                  変更差分のみを JSON として保存・共有できます。
                   {state.persistenceMode !== 'on' &&
-                    '（※ブラウザ自動保存 OFF 中はメモリ保持のため、残したい場合は JSON 書出で保存してください）'}
+                    '（自動保存オフ中は、残したい場合に JSON 書出でファイル保存してください）'}
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
@@ -256,40 +243,37 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     maxLength={100}
-                    className="wb-input px-2.5 text-sm"
+                    className="win-input px-2.5 text-sm"
                   />
                   <input
                     type="text"
-                    placeholder="メモ（任意・変更意図など）"
+                    placeholder="メモ（任意）"
                     value={memo}
                     onChange={(e) => setMemo(e.target.value)}
                     maxLength={1000}
-                    className="wb-input px-2.5 text-sm"
+                    className="win-input px-2.5 text-sm"
                   />
                 </div>
                 <button
                   type="button"
                   disabled={!name.trim()}
                   onClick={() => void handleSaveSnapshot()}
-                  className="wb-btn-primary inline-flex items-center gap-1.5 px-3.5 text-xs"
+                  className="win-btn-primary px-4 text-xs"
                 >
-                  <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
                   スナップショットを保存
                 </button>
               </section>
 
-              {/* Import Snapshot JSON */}
-              <section className="rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface)] p-4 space-y-2.5">
+              <section className="space-y-2.5 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-[var(--wb-text)]">
-                    スナップショット JSON をインポート（上限 1 MB）
+                  <h3 className="text-sm font-bold text-[var(--win-text)]">
+                    スナップショット JSON をインポート
                   </h3>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="wb-btn-secondary inline-flex items-center gap-1.5 px-3 text-xs"
+                    className="win-btn-secondary px-3 text-xs"
                   >
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     .json ファイルを選択
                   </button>
                   <input
@@ -327,47 +311,46 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                   placeholder="または、スナップショット JSON をここに貼り付けて「確認へ進む」を押してください"
                   value={pasteJson}
                   onChange={(e) => setPasteJson(e.target.value)}
-                  className="wb-input w-full p-2.5 font-mono text-xs"
+                  className="win-input w-full p-2.5 font-mono text-xs"
                 />
                 <div>
                   <button
                     type="button"
                     disabled={!pasteJson.trim()}
                     onClick={() => evaluateRawJson(pasteJson)}
-                    className="wb-btn-secondary px-3 text-xs"
+                    className="win-btn-secondary px-3 text-xs"
                   >
                     貼り付けた JSON を検証して確認へ進む
                   </button>
                 </div>
                 {importError && (
-                  <p role="alert" className="text-xs font-semibold text-[var(--wb-danger)]">
-                    {importError}
+                  <p role="alert" className="text-xs font-bold text-[var(--win-danger)]">
+                    エラー：{importError}
                   </p>
                 )}
               </section>
 
-              {/* Saved Snapshots List */}
-              <section className="space-y-2">
-                <h3 className="text-xs font-bold text-[var(--wb-text)]">
-                  保存済みスナップショット（<span className="tabular-nums">{state.snapshots.length}</span> 件）
+              <section className="space-y-2.5 p-6">
+                <h3 className="text-sm font-bold text-[var(--win-text)]">
+                  保存済み一覧（<span className="tabular-nums">{state.snapshots.length}</span> 件）
                 </h3>
                 {state.snapshots.length === 0 ? (
-                  <p className="text-xs text-[var(--wb-text-muted)]">
+                  <p className="text-xs text-[var(--win-text-secondary)]">
                     保存済みのスナップショットはありません。
                   </p>
                 ) : (
-                  <ul className="divide-y divide-[var(--wb-border-subtle)] rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface)]">
+                  <ul className="divide-y divide-[var(--win-divider)] rounded border border-[var(--win-border)]">
                     {state.snapshots.map((snap) => (
                       <li
                         key={snap.id}
                         className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[var(--wb-text)]">{snap.name}</p>
+                          <p className="text-sm font-bold text-[var(--win-text)]">{snap.name}</p>
                           {snap.memo && (
-                            <p className="text-xs text-[var(--wb-text-secondary)]">{snap.memo}</p>
+                            <p className="text-xs text-[var(--win-text-secondary)]">{snap.memo}</p>
                           )}
-                          <p className="text-xs tabular-nums text-[var(--wb-text-muted)]">
+                          <p className="text-xs tabular-nums text-[var(--win-text-secondary)]">
                             更新: {new Date(snap.updatedAt).toLocaleString('ja-JP')}
                           </p>
                         </div>
@@ -379,7 +362,7 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                                 serializeSnapshotExportJson(stripStoredSnapshotForExport(snap))
                               )
                             }
-                            className="wb-btn-secondary border-[var(--wb-accent-border)] bg-[var(--wb-accent-subtle)] px-2.5 text-xs text-[var(--wb-accent)]"
+                            className="win-btn-secondary px-2.5 text-xs text-[var(--win-accent)]"
                           >
                             適用確認
                           </button>
@@ -391,18 +374,17 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                               );
                               downloadJsonFile(json, `${sanitizeDownloadBaseName(snap.name)}.json`);
                             }}
-                            className="wb-btn-secondary inline-flex items-center gap-1 px-2.5 text-xs"
+                            className="win-btn-secondary px-2.5 text-xs"
                           >
-                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             JSON 書出
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(snap)}
                             aria-label={`${snap.name} を削除`}
-                            className="wb-btn-danger-text inline-flex h-8 w-8 min-h-0 items-center justify-center p-0"
+                            className="win-btn-danger-text px-2 text-xs"
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            削除
                           </button>
                         </div>
                       </li>

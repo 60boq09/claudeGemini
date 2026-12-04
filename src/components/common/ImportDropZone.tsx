@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
-import { FileArchive, FolderOpen, Upload, X } from 'lucide-react';
 import type { WebkitFileSystemEntry } from '../../core/archive';
 import {
   useWorkspaceActions,
@@ -111,27 +110,27 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   return (
     <>
       <div
-        className="fixed inset-0 z-40 flex items-center justify-center bg-[#1f2328]/45 p-4"
+        className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="w-full max-w-xl rounded-[6px] border border-[var(--wb-border)] bg-[var(--wb-surface)] shadow-lg">
-          <div className="flex items-center justify-between border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-t-[5px]">
-            <h2 id={titleId} className="text-sm font-bold text-[var(--wb-text)]">
-              車両データの読み込み（data フォルダ / .zip）
+        <div className="w-full max-w-xl overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md">
+          <div className="flex items-center justify-between px-6 pt-5 pb-3">
+            <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
+              車両データの読み込み
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="wb-btn-ghost inline-flex h-7 w-7 min-h-0 items-center justify-center p-0"
+              className="win-btn-subtle inline-flex h-7 w-7 min-h-0 items-center justify-center p-0 text-base leading-none"
               aria-label="閉じる"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              ×
             </button>
           </div>
 
-          <div className="p-5 space-y-4">
+          <div className="space-y-4 px-6 pb-5">
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -139,21 +138,17 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
-              className={`rounded-[4px] border-2 border-dashed p-6 text-center transition-colors ${
+              className={`rounded border border-dashed p-6 text-center transition-colors ${
                 dragging
-                  ? 'border-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]'
-                  : 'border-[var(--wb-border-strong)] bg-[var(--wb-surface-subtle)]'
+                  ? 'border-[var(--win-accent)] bg-[var(--win-accent-tint)]'
+                  : 'border-[var(--win-border-control)] bg-[var(--win-surface-subtle)]'
               }`}
             >
-              <Upload
-                className="mx-auto h-7 w-7 text-[var(--wb-accent)]"
-                aria-hidden="true"
-              />
-              <p className="mt-2.5 text-sm font-semibold text-[var(--wb-text)]">
-                展開済み <code>data</code> フォルダ、車両フォルダ、または <code>.zip</code> をここへドロップ
+              <p className="text-sm font-bold text-[var(--win-text)]">
+                展開済みの <code>data</code> フォルダ、または <code>.zip</code> をここへドロップ
               </p>
-              <p className="mx-auto mt-1 max-w-[54ch] text-xs leading-relaxed text-[var(--wb-text-secondary)]">
-                処理はすべてお使いのブラウザ内で完結します。親フォルダ内の大きな 3D モデル (.kn5) は読み込まずに自動でスキップします。
+              <p className="mx-auto mt-1.5 max-w-[52ch] text-xs leading-relaxed text-[var(--win-text-secondary)]">
+                ブラウザ内だけで読み込みます。車両フォルダごと選んでも、3D モデル (.kn5) は自動で除外します。
               </p>
 
               <div className="mt-4 flex flex-wrap justify-center gap-2.5">
@@ -161,18 +156,16 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
                   type="button"
                   disabled={loading}
                   onClick={() => folderInputRef.current?.click()}
-                  className="wb-btn-primary inline-flex items-center gap-1.5 px-4 text-sm"
+                  className="win-btn-primary px-4 text-sm"
                 >
-                  <FolderOpen className="h-4 w-4" aria-hidden="true" />
                   {loading ? '読み込み中...' : 'data フォルダを選択'}
                 </button>
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => zipInputRef.current?.click()}
-                  className="wb-btn-secondary inline-flex items-center gap-1.5 px-4 text-sm"
+                  className="win-btn-secondary px-4 text-sm"
                 >
-                  <FileArchive className="h-4 w-4" aria-hidden="true" />
                   .zip ファイルを選択
                 </button>
               </div>
@@ -211,41 +204,39 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
             {state.loadError && (
               <div
                 role="alert"
-                className="rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--wb-text)]"
+                className="rounded border border-[var(--win-danger-border)] bg-[var(--win-danger-bg)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--win-text)]"
               >
-                <p className="font-bold text-[var(--wb-danger)]">読み込みエラー</p>
+                <p className="font-bold text-[var(--win-danger)]">読み込みエラー</p>
                 <p className="mt-0.5">{state.loadError}</p>
               </div>
             )}
 
-            <details className="wb-disclosure rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--wb-text-secondary)]">
-              <summary className="font-semibold text-[var(--wb-text)]">
-                フォルダ内に data.acd しかない場合の手順
+            <details className="win-disclosure text-xs text-[var(--win-text-secondary)]">
+              <summary className="font-bold text-[var(--win-text)]">
+                フォルダ内に data.acd しかない場合
               </summary>
               <p className="mt-1.5 leading-relaxed">
-                Assetto Corsa の暗号化アーカイブ <code>data.acd</code> は直接開けません。Content Manager
-                で開発者モードを有効にし、車両画面の「Unpack Data」を実行して生成された <code>data</code>{' '}
-                フォルダを読み込んでください。
+                <code>data.acd</code> は直接開けません。Content Manager の開発者モードを有効にし、車両画面の「Unpack Data」で展開された <code>data</code> フォルダを読み込んでください。
               </p>
             </details>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--wb-border-subtle)] pt-3">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => requestLoad({ kind: 'preset' })}
-                className="text-xs font-medium text-[var(--wb-accent)] underline underline-offset-2 hover:text-[var(--wb-accent-hover)]"
-              >
-                試用サンプル車両（FSAE ICV 架空データ）を読み込む
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="wb-btn-secondary px-3.5 text-sm"
-              >
-                閉じる
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--win-border)] bg-[var(--win-canvas)] px-6 py-3.5">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => requestLoad({ kind: 'preset' })}
+              className="text-xs text-[var(--win-accent)] underline underline-offset-2 hover:text-[var(--win-accent-hover)]"
+            >
+              試用サンプル車両（FSAE ICV 架空データ）を読み込む
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="win-btn-secondary px-4 text-sm"
+            >
+              閉じる
+            </button>
           </div>
         </div>
       </div>

@@ -79,10 +79,15 @@ describe('uiAcceptance.test.tsx', () => {
     // Reset fuel back to keep change count assertion clean
     fireEvent.click(screen.getByRole('button', { name: '初期燃料量 を元に戻す' }));
 
-    // NFR-02: Tooltip opens on button click
+    // NFR-02: Tooltip opens on hover (and dismisses on Escape) as well as click
     const helpBtn = screen.getByRole('button', { name: '車両総重量 の解説を表示' });
+    fireEvent.mouseEnter(helpBtn);
+    expect(screen.getByRole('tooltip').textContent).toContain('コーナー固有振動数');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
     fireEvent.click(helpBtn);
     expect(screen.getByText(/コーナー固有振動数/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
 
     // AC-03-1: Edit TOTALMASS in easy mode -> switch to detail -> switch back to easy -> value & badge retained
     const massInput = screen.getByLabelText('車両総重量') as HTMLInputElement;

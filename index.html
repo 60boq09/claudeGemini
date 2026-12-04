@@ -9,15 +9,14 @@
         opacity: 0;
         pointer-events: none;
         animation: boot-fallback-reveal 0.25s ease-out 1.5s forwards;
-        max-width: 640px;
+        max-width: 600px;
         margin: 48px auto;
         padding: 24px;
-        border: 1px solid #d0d7de;
-        border-left: 4px solid #b42318;
+        border: 1px solid #e5e5e5;
         border-radius: 6px;
         background: #ffffff;
-        color: #1f2328;
-        font-family: 'Yu Gothic UI', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', system-ui, sans-serif;
+        color: #1a1a1a;
+        font-family: 'BIZ UDPGothic', 'Meiryo', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
         line-height: 1.65;
       }
       @keyframes boot-fallback-reveal {
@@ -28,16 +27,16 @@
       }
     </style>
   </head>
-  <body class="antialiased selection:bg-[#d8e6f3] selection:text-[#1f2328]">
+  <body class="antialiased selection:bg-[#cce4f7] selection:text-[#1a1a1a]">
     <div id="boot-fallback" role="alert">
-      <h1 style="margin: 0 0 8px; font-size: 18px; font-weight: 700;">
+      <h1 style="margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #c42b1c;">
         アプリを起動できませんでした
       </h1>
       <p style="margin: 0 0 8px; font-size: 14px;">
         このアプリは Web サーバー（GitHub Pages 等の HTTPS 環境、またはローカル開発サーバーの
         <code>localhost</code>）経由で開く必要があります。
       </p>
-      <p style="margin: 0; font-size: 13px; color: #475569;">
+      <p style="margin: 0; font-size: 13px; color: #595959;">
         HTML ファイルをエクスプローラから直接ダブルクリック（<code>file://</code>）してもブラウザのセキュリティ制約により動作しません。
       </p>
     </div>

@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
 
 export interface ConfirmModalProps {
   open: boolean;
@@ -80,39 +79,39 @@ export function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1f2328]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-lg rounded-[6px] border border-[var(--wb-border)] bg-[var(--wb-surface)] shadow-lg"
+        className="w-full max-w-lg overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
       >
-        <div className="flex items-center justify-between border-b border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-t-[5px]">
-          <h2 id={titleId} className="text-sm font-bold text-[var(--wb-text)]">
+        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-2">
+          <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
             {title}
           </h2>
           <button
             type="button"
             onClick={onCancel}
-            className="wb-btn-ghost inline-flex h-7 w-7 min-h-0 items-center justify-center p-0"
+            className="win-btn-subtle inline-flex h-7 w-7 min-h-0 shrink-0 items-center justify-center p-0 text-base leading-none"
             aria-label="閉じる"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            ×
           </button>
         </div>
 
-        <div className="px-5 py-4 text-sm leading-relaxed text-[var(--wb-text-secondary)]">
+        <div className="px-6 py-3 text-sm leading-relaxed text-[var(--win-text-secondary)]">
           {children}
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-5 py-3 rounded-b-[5px]">
+        <div className="mt-2 flex flex-wrap justify-end gap-2 border-t border-[var(--win-border)] bg-[var(--win-canvas)] px-6 py-3.5">
           <button
             ref={cancelBtnRef}
             type="button"
             onClick={onCancel}
-            className="wb-btn-secondary px-3.5 text-sm"
+            className="win-btn-secondary px-4 text-sm"
           >
             {cancelLabel}
           </button>
@@ -120,7 +119,7 @@ export function ConfirmModal({
             <button
               type="button"
               onClick={onSecondary}
-              className="wb-btn-secondary border-[var(--wb-accent-border)] bg-[var(--wb-accent-subtle)] px-3.5 text-sm text-[var(--wb-accent)]"
+              className="win-btn-secondary px-4 text-sm text-[var(--win-accent)]"
             >
               {secondaryLabel}
             </button>
@@ -128,7 +127,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            className={danger ? 'wb-btn-danger px-3.5 text-sm' : 'wb-btn-primary px-3.5 text-sm'}
+            className={danger ? 'win-btn-danger px-4 text-sm' : 'win-btn-primary px-4 text-sm'}
           >
             {confirmLabel}
           </button>

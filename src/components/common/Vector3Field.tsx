@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertCircle, AlertTriangle, HelpCircle, RotateCcw } from 'lucide-react';
 import { parseStrictNumber } from '../../core/codec';
 import {
   convertUiInputToFilePatch,
@@ -11,6 +10,7 @@ import {
   useWorkspaceDispatch,
   useWorkspaceState,
 } from '../../state/WorkspaceContext';
+import { HelpTooltip } from './HelpTooltip';
 
 export interface Vector3FieldProps {
   def: ParamDef;
@@ -20,7 +20,6 @@ export function Vector3Field({ def }: Vector3FieldProps) {
   const state = useWorkspaceState();
   const derived = useWorkspaceDerived();
   const dispatch = useWorkspaceDispatch();
-  const [showHelp, setShowHelp] = useState(false);
   const issuesId = useId();
   const isDetail = state.editMode === 'detail';
 
@@ -62,14 +61,14 @@ export function Vector3Field({ def }: Vector3FieldProps) {
 
   if (disabled || !span?.vectorParts) {
     return (
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-l-[3px] border-l-transparent bg-[var(--wb-surface-subtle)] px-4 py-2.5 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 bg-[var(--win-surface-subtle)] px-4 py-3 text-sm">
         <div className="flex items-baseline gap-2">
-          <span className="font-medium text-[var(--wb-text-muted)]">{def.labelJa}</span>
+          <span className="text-[var(--win-text-secondary)]">{def.labelJa}</span>
           {isDetail && (
-            <code className="font-mono text-xs text-[var(--wb-text-muted)]">{def.key}</code>
+            <code className="font-mono text-xs text-[var(--win-text-secondary)]">{def.key}</code>
           )}
         </div>
-        <p className="text-xs text-[var(--wb-text-muted)]">
+        <p className="text-xs text-[var(--win-text-secondary)]">
           {editability.reasonJa ??
             '未定義または 3 成分ベクトルとして解析できないため編集対象外です。'}
         </p>
@@ -108,31 +107,28 @@ export function Vector3Field({ def }: Vector3FieldProps) {
 
   return (
     <div
-      className={`border-l-[3px] px-4 py-3 transition-colors ${
+      className={`px-4 py-3 transition-colors ${
         hasError
-          ? 'border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)]/70'
+          ? 'bg-[var(--win-danger-bg)]'
           : isEdited
-            ? 'border-l-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/55'
-            : 'border-l-transparent bg-[var(--wb-surface)]'
+            ? 'bg-[var(--win-accent-tint)]'
+            : 'bg-[var(--win-surface)]'
       }`}
     >
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-sm font-medium text-[var(--wb-text)]">{def.labelJa}</span>
-            <button
-              type="button"
-              onClick={() => setShowHelp((v) => !v)}
-              title={def.tooltipJa}
-              aria-label={`${def.labelJa} の解説`}
-              aria-expanded={showHelp}
-              className="wb-btn-ghost inline-flex h-6 w-6 min-h-0 items-center justify-center p-0 text-[var(--wb-text-muted)]"
-            >
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <code className="font-mono text-xs text-[var(--wb-text-muted)]">{def.key}</code>
+            <span className="text-sm text-[var(--win-text)]">{def.labelJa}</span>
+            <HelpTooltip
+              ariaLabel={`${def.labelJa} の解説`}
+              tooltipText={def.tooltipJa}
+              cautionText={def.cautionJa}
+              metaCode={`${def.file} [${section}] ${def.key}`}
+              metaNote={`（元の値: ${span.rawValue}）`}
+            />
+            <code className="font-mono text-xs text-[var(--win-text-secondary)]">{def.key}</code>
             {isEdited && (
-              <span className="text-xs font-semibold text-[var(--wb-accent)]">変更済</span>
+              <span className="text-xs font-bold text-[var(--win-accent)]">変更済</span>
             )}
           </div>
         </div>
@@ -145,10 +141,9 @@ export function Vector3Field({ def }: Vector3FieldProps) {
                 unitUi: def.unitUi,
                 unitFile: def.unitFile,
               };
-              const partModified = vectorPatch?.parts[idx] != null;
               return (
                 <div key={idx} className="min-w-0">
-                  <label className="block text-xs font-medium text-[var(--wb-text-secondary)]">
+                  <label className="block text-xs text-[var(--win-text-secondary)]">
                     {axis.labelJa}
                     {axis.unitUi ? ` (${axis.unitUi})` : ''}
                   </label>
@@ -181,16 +176,14 @@ export function Vector3Field({ def }: Vector3FieldProps) {
                         commitPart(idx, drafts[idx], true);
                       }
                     }}
-                    className={`wb-input mt-0.5 w-full px-2 py-1 text-right font-mono text-base sm:w-24 sm:text-sm ${
-                      partModified ? 'border-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/40' : ''
-                    }`}
+                    className="win-input mt-0.5 w-full px-2 py-1 text-right text-base tabular-nums sm:w-22 sm:text-sm"
                   />
                 </div>
               );
             })}
           </div>
 
-          <div className="flex w-8 shrink-0 justify-end pb-0.5">
+          <div className="flex w-[56px] shrink-0 justify-end pb-0.5">
             {isEdited && section && (
               <button
                 type="button"
@@ -199,41 +192,28 @@ export function Vector3Field({ def }: Vector3FieldProps) {
                 }
                 title="元ファイルの値に戻す"
                 aria-label={`${def.labelJa} を元に戻す`}
-                className="wb-btn-ghost inline-flex h-8 w-8 min-h-0 items-center justify-center p-0 text-[var(--wb-accent)]"
+                className="win-btn-subtle px-1.5 text-xs text-[var(--win-accent)]"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                元に戻す
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {showHelp && (
-        <div className="mt-2.5 max-w-[68ch] rounded-[4px] border border-[var(--wb-border)] bg-[var(--wb-surface-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--wb-text-secondary)]">
-          <p>{def.tooltipJa}</p>
-          <p className="mt-1 font-mono text-xs text-[var(--wb-text-muted)]">
-            元値: {span.rawValue}
-          </p>
-        </div>
-      )}
-
       {hasIssues && (
-        <div id={issuesId} className="mt-2 space-y-1">
+        <div id={issuesId} className="mt-1.5 space-y-1">
           {fieldIssues.map((iss) => {
             const isErr = iss.origin === 'user-edit' && iss.severity === 'error';
             return (
               <p
                 key={iss.id}
-                className={`flex items-start gap-1.5 text-xs leading-relaxed ${
-                  isErr ? 'font-semibold text-[var(--wb-danger)]' : 'text-[var(--wb-warn)]'
+                className={`text-xs leading-relaxed ${
+                  isErr ? 'font-bold text-[var(--win-danger)]' : 'text-[var(--win-warn)]'
                 }`}
               >
-                {isErr ? (
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>{iss.messageJa}</span>
+                {isErr ? 'エラー：' : '注意：'}
+                {iss.messageJa}
               </p>
             );
           })}

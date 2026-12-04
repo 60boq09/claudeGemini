@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { AlertTriangle, Info, ShieldAlert, X } from 'lucide-react';
 import {
   useWorkspaceActions,
   useWorkspaceDerived,
@@ -34,42 +33,44 @@ export function Banners({ onOpenImport }: BannersProps) {
     state.noticeBanner !== null;
 
   return (
-    <div className={`mx-auto max-w-6xl px-4 ${hasAnyBanner ? 'pt-3 space-y-2' : ''}`}>
-      {/* Non-Secure Context Warning */}
+    <div className={hasAnyBanner ? 'mb-5 space-y-2.5' : ''}>
+      {/* Non-Secure Context InfoBar */}
       {isInsecure && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-2.5 text-sm text-[var(--wb-text)]"
+          className="rounded border border-[var(--win-danger-border)] bg-[var(--win-danger-bg)] px-4 py-3 text-xs text-[var(--win-text)]"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-danger)]" aria-hidden="true" />
-          <p className="max-w-[68ch] leading-relaxed">
-            <strong className="text-[var(--wb-danger)]">HTTPS または localhost で開いてください：</strong>
+          <p className="max-w-[74ch] leading-relaxed">
+            <strong className="text-[var(--win-danger)]">HTTPS または localhost で開いてください：</strong>
             現在の環境では Web Crypto API が制限されているため、ハッシュ検証機能などが利用できません。
           </p>
         </div>
       )}
 
-      {/* Trial Preset Notice (FR-01-2: calm left-accent workbench strip) */}
+      {/* Trial Preset InfoBar (FR-01-2) */}
       {state.dataset.sourceKind === 'preset' && (
         <div
           data-testid="preset-trial-banner"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--wb-border)] border-l-4 border-l-[var(--wb-accent)] bg-[var(--wb-surface)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]"
+          className="flex flex-col gap-3 rounded border border-[var(--win-accent)] bg-[var(--win-surface)] px-4 py-3 text-xs text-[var(--win-text)] sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         >
-          <div className="flex items-start gap-2.5 max-w-[74ch]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-accent)]" aria-hidden="true" />
-            <div className="leading-relaxed">
-              <p className="font-semibold text-[var(--wb-text)]">
-                試用サンプル（架空の FSAE ICV データ）を表示中です — 3D モデル等は含まれないため、そのまま単独では AC で走行できません。
-              </p>
-              <p className="text-[var(--wb-text-secondary)]">
-                実車パラメータを編集するには、チームの展開済み <code>data</code> フォルダまたは <code>.zip</code> を読み込んでください。
-              </p>
-            </div>
+          <div className="min-w-0 flex-1 space-y-0.5 leading-relaxed">
+            <p className="flex items-center gap-2 font-bold text-[var(--win-accent)]">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--win-accent)] text-xs font-bold leading-none text-white"
+              >
+                i
+              </span>
+              <span>試用サンプル車両を表示中</span>
+            </p>
+            <p className="pl-6 text-[var(--win-text-secondary)]">
+              3D モデル等は含まれないため、そのまま単独では AC で走行できません。実車を編集する場合はチームの <code>data</code> フォルダまたは <code>.zip</code> を読み込んでください。
+            </p>
           </div>
           <button
             type="button"
             onClick={onOpenImport}
-            className="wb-btn-primary shrink-0 px-3.5 text-xs"
+            className="win-btn-primary shrink-0 self-start px-3.5 text-xs sm:self-center"
           >
             チーム車両データを読み込む
           </button>
@@ -78,11 +79,10 @@ export function Banners({ onOpenImport }: BannersProps) {
 
       {/* Sibling data.acd Notice */}
       {state.dataset.hasSiblingDataAcd && (
-        <div className="flex items-start gap-2.5 rounded-[4px] border border-[var(--wb-warn-border)] border-l-4 border-l-[#b4690e] bg-[var(--wb-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-warn)]" aria-hidden="true" />
-          <p className="max-w-[76ch] leading-relaxed">
-            <strong className="text-[var(--wb-warn)]">data.acd を同一車両フォルダ内で検出：</strong>
-            Assetto Corsa 本体は <code>data.acd</code> があると展開済み <code>data</code> フォルダより優先します。書き出した ZIP を反映する際は <code>data.acd.bak</code> にリネーム退避するか、Content Manager で再パックしてください。
+        <div className="rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] px-4 py-2.5 text-xs text-[var(--win-text)]">
+          <p className="max-w-[78ch] leading-relaxed">
+            <strong className="text-[var(--win-warn)]">注意：</strong>
+            同一フォルダ内に <code>data.acd</code> を検出しました。AC 本体は <code>data.acd</code> を優先して読み込むため、反映時は <code>data.acd.bak</code> にリネーム退避するか Content Manager で再パックしてください。
           </p>
         </div>
       )}
@@ -92,13 +92,12 @@ export function Banners({ onOpenImport }: BannersProps) {
         <details
           open
           data-testid="load-warnings-banner"
-          className="wb-disclosure rounded-[4px] border border-[var(--wb-warn-border)] border-l-4 border-l-[#b4690e] bg-[var(--wb-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]"
+          className="win-disclosure rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] px-4 py-2.5 text-xs text-[var(--win-text)]"
         >
-          <summary className="flex items-center gap-2 font-semibold text-[var(--wb-warn)]">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>読込時の注意事項（{state.dataset.loadWarnings.length} 件）</span>
+          <summary className="font-bold text-[var(--win-warn)]">
+            読込時の注意事項（{state.dataset.loadWarnings.length} 件）
           </summary>
-          <ul className="mt-1.5 list-disc space-y-1 pl-6 leading-relaxed text-[var(--wb-text-secondary)]">
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed text-[var(--win-text)]">
             {state.dataset.loadWarnings.map((w) => (
               <li key={w.id}>{w.messageJa}</li>
             ))}
@@ -106,114 +105,109 @@ export function Banners({ onOpenImport }: BannersProps) {
         </details>
       )}
 
-      {/* Multi-Tab Conflict / Persist-On Mismatch Banner */}
+      {/* Multi-Tab Conflict / Persist-On Mismatch */}
       {state.syncConflict && (
         <div
           role="alert"
           data-testid="sync-conflict-banner"
-          className="rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-3 text-xs text-[var(--wb-text)]"
+          className="rounded border border-[var(--win-danger-border)] bg-[var(--win-danger-bg)] px-4 py-3 text-xs text-[var(--win-text)]"
         >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-danger)]" aria-hidden="true" />
-            <div className="flex-1">
-              <p className="font-bold text-[var(--wb-danger)]">複数タブ同期の競合を検知しました</p>
-              <p className="mt-0.5 max-w-[70ch] leading-relaxed">{state.syncConflict.messageJa}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {state.syncConflict.kind === 'persist-on-mismatch' ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmOverwrite(true)}
-                      className="wb-btn-danger px-3 text-xs"
-                    >
-                      このタブの車両で DB を上書きして ON
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => actions.resolveConflictContinueMemoryOnly()}
-                      className="wb-btn-secondary px-3 text-xs"
-                    >
-                      このタブは OFF のまま続行
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (derived.hasChanges) {
-                          setConfirmReload(true);
-                        } else {
-                          void actions.resolveConflictReloadLatest();
-                        }
-                      }}
-                      className="wb-btn-primary px-3 text-xs"
-                    >
-                      最新を読み直す
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmOverwrite(true)}
-                      className="wb-btn-secondary px-3 text-xs text-[var(--wb-danger)]"
-                    >
-                      このタブの内容で上書き保存
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => actions.resolveConflictContinueMemoryOnly()}
-                      className="wb-btn-ghost px-2.5 text-xs"
-                    >
-                      自動保存を停止して作業続行
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
+          <p className="font-bold text-[var(--win-danger)]">複数タブ同期の競合を検知しました</p>
+          <p className="mt-1 max-w-[74ch] leading-relaxed">{state.syncConflict.messageJa}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {state.syncConflict.kind === 'persist-on-mismatch' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setConfirmOverwrite(true)}
+                  className="win-btn-danger px-3 text-xs"
+                >
+                  このタブの車両で DB を上書きして ON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => actions.resolveConflictContinueMemoryOnly()}
+                  className="win-btn-secondary px-3 text-xs"
+                >
+                  このタブは OFF のまま続行
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (derived.hasChanges) {
+                      setConfirmReload(true);
+                    } else {
+                      void actions.resolveConflictReloadLatest();
+                    }
+                  }}
+                  className="win-btn-primary px-3 text-xs"
+                >
+                  最新を読み直す
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmOverwrite(true)}
+                  className="win-btn-secondary px-3 text-xs text-[var(--win-danger)]"
+                >
+                  このタブの内容で上書き保存
+                </button>
+                <button
+                  type="button"
+                  onClick={() => actions.resolveConflictContinueMemoryOnly()}
+                  className="win-btn-subtle px-2.5 text-xs"
+                >
+                  自動保存を停止して作業続行
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
 
-      {/* Load Failure Banner */}
+      {/* Load Failure */}
       {state.loadError && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-2 rounded-[4px] border border-[var(--wb-danger-border)] border-l-4 border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--wb-text)]"
+          className="flex items-start justify-between gap-2 rounded border border-[var(--win-danger-border)] bg-[var(--win-danger-bg)] px-4 py-2.5 text-xs text-[var(--win-text)]"
         >
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wb-danger)]" aria-hidden="true" />
-            <span className="max-w-[72ch] leading-relaxed">{state.loadError}</span>
-          </div>
+          <span className="max-w-[74ch] leading-relaxed">
+            <strong className="text-[var(--win-danger)]">エラー：</strong>
+            {state.loadError}
+          </span>
           <button
             type="button"
             onClick={() => dispatch({ type: 'CLEAR_LOAD_ERROR' })}
             aria-label="エラー表示を閉じる"
-            className="wb-btn-ghost p-1"
+            className="win-btn-subtle shrink-0 px-2 text-xs"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            閉じる
           </button>
         </div>
       )}
 
-      {/* Polite live region container kept mounted for reliable screen reader announcements */}
+      {/* Polite Live Region kept mounted */}
       <div role="status" aria-live="polite" aria-atomic="true">
         {state.noticeBanner && (
           <div
-            className={`flex items-start justify-between gap-2 rounded-[4px] border border-l-4 px-3.5 py-2.5 text-xs text-[var(--wb-text)] ${
+            className={`flex items-start justify-between gap-2 rounded border px-4 py-2.5 text-xs text-[var(--win-text)] ${
               state.noticeBanner.kind === 'error'
-                ? 'border-[var(--wb-danger-border)] border-l-[var(--wb-danger)] bg-[var(--wb-danger-bg)]'
+                ? 'border-[var(--win-danger-border)] bg-[var(--win-danger-bg)]'
                 : state.noticeBanner.kind === 'warning'
-                  ? 'border-[var(--wb-warn-border)] border-l-[#b4690e] bg-[var(--wb-warn-bg)]'
-                  : 'border-[var(--wb-ok-border)] border-l-[var(--wb-ok)] bg-[var(--wb-ok-bg)]'
+                  ? 'border-[var(--win-warn-border)] bg-[var(--win-warn-bg)]'
+                  : 'border-[var(--win-ok-border)] bg-[var(--win-ok-bg)]'
             }`}
           >
-            <span className="max-w-[72ch] leading-relaxed">{state.noticeBanner.messageJa}</span>
+            <span className="max-w-[74ch] leading-relaxed">{state.noticeBanner.messageJa}</span>
             <button
               type="button"
               onClick={() => dispatch({ type: 'SET_NOTICE_BANNER', notice: null })}
               aria-label="通知を閉じる"
-              className="wb-btn-ghost p-1"
+              className="win-btn-subtle shrink-0 px-2 text-xs"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              閉じる
             </button>
           </div>
         )}
@@ -247,7 +241,7 @@ export function Banners({ onOpenImport }: BannersProps) {
         onCancel={() => setConfirmOverwrite(false)}
       >
         <p>
-          他タブで保存された変更は、このタブの現在の内容で上書きされます（CAS リビジョン検証付きで実行し、確認中にさらに別タブで更新された場合は再度警告します）。
+          他タブで保存された変更は、このタブの現在の内容で上書きされます（確認中にさらに別タブで更新された場合は再度警告します）。
         </p>
       </ConfirmModal>
     </div>

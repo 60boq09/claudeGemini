@@ -3,67 +3,68 @@
 :root {
   color-scheme: light;
 
-  /* 60-30-10 Industrial Workbench Semantic Tokens */
-  --wb-bg: #f2f3f5;
-  --wb-surface: #ffffff;
-  --wb-surface-subtle: #f7f8fa;
-  --wb-surface-muted: #ebedf0;
+  /* Windows 11 / Office Settings (Fluent Light) Neutral Palette */
+  --win-canvas: #f3f3f3;
+  --win-surface: #ffffff;
+  --win-surface-subtle: #fafafa;
+  --win-surface-hover: #f6f6f6;
+  --win-nav-hover: #eaeaea;
 
-  /* Nuanced ink blacks & >= 4.5:1 muted text */
-  --wb-text: #1f2328;
-  --wb-text-secondary: #434a54;
-  --wb-text-muted: #596068;
+  /* High-contrast neutral inks (>= 6.3:1 on both #ffffff and #f3f3f3) */
+  --win-text: #1a1a1a;
+  --win-text-secondary: #595959;
 
-  /* Crisp 1px borders (>= 3:1 for interactive boundaries) */
-  --wb-border: #d0d7de;
-  --wb-border-strong: #8c959f;
-  --wb-border-subtle: #e5e9ef;
+  /* Subtle structural hairlines + WCAG 1.4.11 (>= 3:1) interactive borders */
+  --win-border: #e5e5e5;
+  --win-divider: #efefef;
+  --win-border-control: #8a8a8a;
+  --win-border-control-bottom: #6b6b6b;
 
-  /* Primary functional accent: Industrial Steel Navy (8.85:1 with white) */
-  --wb-accent: #0f4c81;
-  --wb-accent-hover: #0a3860;
-  --wb-accent-subtle: #eef4fa;
-  --wb-accent-border: #9dbbd8;
+  /* Windows Light Accent Blue (5.75:1 with white) */
+  --win-accent: #0067c0;
+  --win-accent-hover: #005a9e;
+  --win-accent-tint: #eef6fc;
+  --win-accent-border: #99c2e8;
 
-  /* Semantic signals (CUD-conscious, high contrast) */
-  --wb-danger: #b42318;
-  --wb-danger-hover: #912018;
-  --wb-danger-bg: #fef3f2;
-  --wb-danger-border: #e09b95;
+  /* Semantic Status Colors (Fluent Light, always paired with text) */
+  --win-danger: #c42b1c;
+  --win-danger-hover: #a52215;
+  --win-danger-bg: #fde7e9;
+  --win-danger-border: #e8b0b4;
 
-  --wb-warn: #7c4300;
-  --wb-warn-bg: #fdf6e7;
-  --wb-warn-border: #d4a64a;
+  --win-warn: #8a5000;
+  --win-warn-bg: #fff4ce;
+  --win-warn-border: #e3cc7c;
 
-  --wb-ok: #166534;
-  --wb-ok-bg: #f0f7f2;
-  --wb-ok-border: #8ec09f;
+  --win-ok: #0f7b0f;
+  --win-ok-bg: #dff6dd;
+  --win-ok-border: #9fd19c;
 }
 
 @layer base {
   html {
-    background-color: var(--wb-bg);
-    color: var(--wb-text);
+    background-color: var(--win-canvas);
+    color: var(--win-text);
   }
 
   body {
     margin: 0;
-    font-family: 'Yu Gothic UI', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', system-ui, -apple-system, sans-serif;
+    font-family: 'BIZ UDPGothic', 'Meiryo', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
     font-size: 14px;
     line-height: 1.6;
-    background-color: var(--wb-bg);
-    color: var(--wb-text);
+    background-color: var(--win-canvas);
+    color: var(--win-text);
+    accent-color: var(--win-accent);
     -webkit-font-smoothing: antialiased;
   }
 
   code, pre, .font-mono {
-    font-family: 'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace;
+    font-family: 'BIZ UDGothic', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
 
   h1, h2, h3, h4 {
-    text-wrap: balance;
-    line-height: 1.3;
+    line-height: 1.35;
   }
 
   button,
@@ -73,9 +74,9 @@
     touch-action: manipulation;
   }
 
-  /* WCAG 2.4.7 / 2.4.13 visible focus ring */
+  /* WCAG 2.4.7 / 2.4.13 visible keyboard focus */
   :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--wb-accent);
+    outline: 2px solid var(--win-accent);
     outline-offset: 2px;
   }
 }
@@ -84,194 +85,146 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Workbench utility classes for consistent Level 1/2/3 visual hierarchy */
-.wb-sheet {
-  background-color: var(--wb-surface);
-  border: 1px solid var(--wb-border);
-  border-radius: 6px;
+/* Windows 11 Settings Card Container (flat white sheet, hairline stroke, no heavy shadow) */
+.win-card {
+  background-color: var(--win-surface);
+  border: 1px solid var(--win-border);
+  border-radius: 4px;
 }
 
-.wb-sheet-header {
-  background-color: var(--wb-surface-subtle);
-  border-bottom: 1px solid var(--wb-border);
-  padding: 10px 16px;
-  border-top-left-radius: 5px;
-  border-top-right-radius: 5px;
-}
-
-.wb-btn-primary {
-  background-color: var(--wb-accent);
+/* Fluent Button Hierarchy */
+.win-btn-primary {
+  background-color: var(--win-accent);
   color: #ffffff;
-  border: 1px solid var(--wb-accent);
+  border: 1px solid var(--win-accent-hover);
   border-radius: 4px;
   font-weight: 600;
-  min-height: 36px;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  min-height: 32px;
+  transition: background-color 110ms ease;
 }
 
 @media (hover: hover) {
-  .wb-btn-primary:hover:not(:disabled) {
-    background-color: var(--wb-accent-hover);
-    border-color: var(--wb-accent-hover);
+  .win-btn-primary:hover:not(:disabled) {
+    background-color: var(--win-accent-hover);
   }
 }
 
-.wb-btn-primary:disabled {
-  background-color: #c8cfd8;
-  border-color: #c8cfd8;
-  color: #525962;
+.win-btn-primary:disabled {
+  background-color: #d6d6d6;
+  border-color: #c7c7c7;
+  color: #595959;
   cursor: not-allowed;
 }
 
-.wb-btn-secondary {
-  background-color: var(--wb-surface);
-  color: var(--wb-text);
-  border: 1px solid var(--wb-border-strong);
+.win-btn-secondary {
+  background-color: var(--win-surface);
+  color: var(--win-text);
+  border: 1px solid var(--win-border-control);
+  border-bottom-color: var(--win-border-control-bottom);
   border-radius: 4px;
-  font-weight: 500;
-  min-height: 34px;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  font-weight: 400;
+  min-height: 32px;
+  transition: background-color 110ms ease;
 }
 
 @media (hover: hover) {
-  .wb-btn-secondary:hover:not(:disabled) {
-    background-color: var(--wb-surface-subtle);
-    border-color: #596068;
+  .win-btn-secondary:hover:not(:disabled) {
+    background-color: var(--win-surface-hover);
   }
 }
 
-.wb-btn-secondary:disabled {
+.win-btn-secondary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.wb-btn-ghost {
+.win-btn-subtle {
   background-color: transparent;
-  color: var(--wb-text-secondary);
+  color: var(--win-text-secondary);
   border: 1px solid transparent;
   border-radius: 4px;
-  font-weight: 500;
-  min-height: 30px;
-  transition: background-color 140ms ease, color 140ms ease;
+  font-weight: 400;
+  min-height: 28px;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
 @media (hover: hover) {
-  .wb-btn-ghost:hover:not(:disabled) {
-    background-color: var(--wb-surface-muted);
-    color: var(--wb-text);
+  .win-btn-subtle:hover:not(:disabled) {
+    background-color: var(--win-nav-hover);
+    color: var(--win-text);
   }
 }
 
-.wb-btn-danger-text {
-  background-color: transparent;
-  color: var(--wb-danger);
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font-weight: 500;
-  min-height: 30px;
-  transition: background-color 140ms ease;
-}
-
-@media (hover: hover) {
-  .wb-btn-danger-text:hover:not(:disabled) {
-    background-color: var(--wb-danger-bg);
-  }
-}
-
-.wb-btn-danger {
-  background-color: var(--wb-danger);
+.win-btn-danger {
+  background-color: var(--win-danger);
   color: #ffffff;
-  border: 1px solid var(--wb-danger);
+  border: 1px solid var(--win-danger-hover);
   border-radius: 4px;
   font-weight: 600;
-  min-height: 36px;
-  transition: background-color 140ms ease;
+  min-height: 32px;
+  transition: background-color 110ms ease;
 }
 
 @media (hover: hover) {
-  .wb-btn-danger:hover:not(:disabled) {
-    background-color: var(--wb-danger-hover);
+  .win-btn-danger:hover:not(:disabled) {
+    background-color: var(--win-danger-hover);
   }
 }
 
-.wb-input {
-  background-color: var(--wb-surface);
-  color: var(--wb-text);
-  border: 1px solid var(--wb-border-strong);
+.win-btn-danger-text {
+  background-color: transparent;
+  color: var(--win-danger);
+  border: 1px solid transparent;
   border-radius: 4px;
-  min-height: 34px;
+  font-weight: 400;
+  min-height: 28px;
+  transition: background-color 110ms ease;
+}
+
+@media (hover: hover) {
+  .win-btn-danger-text:hover:not(:disabled) {
+    background-color: var(--win-danger-bg);
+  }
+}
+
+/* Windows Fluent Text / Select Input (signature bottom accent line on focus) */
+.win-input {
+  background-color: var(--win-surface);
+  color: var(--win-text);
+  border: 1px solid var(--win-border-control);
+  border-bottom-color: var(--win-border-control-bottom);
+  border-radius: 4px;
+  min-height: 32px;
   font-variant-numeric: tabular-nums;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.wb-input:focus {
+.win-input:focus {
   outline: none;
-  border-color: var(--wb-accent);
-  box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.18);
+  border-color: var(--win-border-control);
+  border-bottom: 2px solid var(--win-accent);
 }
 
-.wb-input[aria-invalid="true"] {
-  border-color: var(--wb-danger);
-  background-color: #fffbfa;
+.win-input[aria-invalid="true"] {
+  border-color: var(--win-danger);
+  border-bottom: 2px solid var(--win-danger);
+  background-color: #fffafa;
 }
 
-.wb-input[aria-invalid="true"]:focus {
-  box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.2);
-}
-
-/* Precision instrument slider (no bouncy scale or heavy drop-shadow) */
-input[type='range'].param-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  border-radius: 2px;
-  background: #cfd6de;
+/* Native browser range slider with Windows accent color (zero hand-coded AI thumb) */
+input[type='range'].win-slider {
+  accent-color: var(--win-accent);
   cursor: pointer;
 }
 
-input[type='range'].param-slider:disabled {
+input[type='range'].win-slider:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-input[type='range'].param-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 18px;
-  border-radius: 3px;
-  background: var(--wb-accent);
-  border: 1px solid #ffffff;
-  box-shadow: 0 0 0 1px var(--wb-accent);
-  cursor: pointer;
-}
-
-input[type='range'].param-slider::-moz-range-thumb {
-  width: 14px;
-  height: 18px;
-  border-radius: 3px;
-  background: var(--wb-accent);
-  border: 1px solid #ffffff;
-  box-shadow: 0 0 0 1px var(--wb-accent);
-  cursor: pointer;
-}
-
-/* Native <details> disclosure bar */
-details.wb-disclosure > summary {
-  list-style: none;
+/* Native <details> summary */
+details.win-disclosure > summary {
   cursor: pointer;
   user-select: none;
-}
-
-details.wb-disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* Subtle engineering graph paper surface for SVG technical drawings */
-.wb-chart-canvas {
-  background-color: #fcfcfd;
-  border: 1px solid var(--wb-border-subtle);
-  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

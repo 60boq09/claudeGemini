@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ShieldAlert } from 'lucide-react';
 import { createPresetDataset } from './core/preset';
 import type { CarDataset } from './core/types';
 import { ImportDropZone } from './components/common/ImportDropZone';
@@ -15,7 +14,6 @@ import { SuspensionTab } from './components/tabs/SuspensionTab';
 import { TyreBrakeTab } from './components/tabs/TyreBrakeTab';
 import {
   WorkspaceProvider,
-  useWorkspaceDerived,
   useWorkspaceDispatch,
   useWorkspaceState,
   type WorkspaceProviderProps,
@@ -23,14 +21,17 @@ import {
 
 function WorkspaceShell() {
   const state = useWorkspaceState();
-  const derived = useWorkspaceDerived();
   const dispatch = useWorkspaceDispatch();
   const [importOpen, setImportOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
   const currentIdx = WORKFLOW_TABS.findIndex((t) => t.id === state.activeTab);
+  const currentTab = WORKFLOW_TABS[currentIdx] ?? WORKFLOW_TABS[0];
   const prevTab = currentIdx > 0 ? WORKFLOW_TABS[currentIdx - 1] : null;
-  const nextTab = currentIdx >= 0 && currentIdx < WORKFLOW_TABS.length - 1 ? WORKFLOW_TABS[currentIdx + 1] : null;
+  const nextTab =
+    currentIdx >= 0 && currentIdx < WORKFLOW_TABS.length - 1
+      ? WORKFLOW_TABS[currentIdx + 1]
+      : null;
 
   const goToTab = (tabId: (typeof WORKFLOW_TABS)[number]['id']) => {
     dispatch({ type: 'SET_ACTIVE_TAB', tab: tabId });
@@ -40,69 +41,61 @@ function WorkspaceShell() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--wb-bg)] text-[var(--wb-text)]">
+    <div className="flex min-h-screen flex-col bg-[var(--win-canvas)] text-[var(--win-text)]">
       <Header
         onOpenImport={() => setImportOpen(true)}
         onOpenSnapshots={() => setSnapshotOpen(true)}
       />
-      <TabNav />
-      <Banners onOpenImport={() => setImportOpen(true)} />
 
-      <main
-        id={`tabpanel-${state.activeTab}`}
-        role="tabpanel"
-        aria-labelledby={`tab-${state.activeTab}`}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-5"
-      >
-        {state.activeTab === 'body' && <BodyTab />}
-        {state.activeTab === 'suspension' && <SuspensionTab />}
-        {state.activeTab === 'powertrain' && <PowertrainTab />}
-        {state.activeTab === 'tyreBrake' && <TyreBrakeTab />}
-        {state.activeTab === 'review' && <ReviewExportTab />}
+      <div className="flex flex-1 flex-col md:flex-row">
+        <TabNav />
 
-        {/* Step-by-step bottom navigation bar so beginners never get lost */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--wb-border)] pt-4">
-          <div>
-            {prevTab && (
-              <button
-                type="button"
-                onClick={() => goToTab(prevTab.id)}
-                className="wb-btn-secondary inline-flex items-center gap-1.5 px-3.5 text-sm"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {prevTab.step}. {prevTab.labelJa}へ戻る
-                </span>
-              </button>
-            )}
-          </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main
+            id={`tabpanel-${state.activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${state.activeTab}`}
+            className="w-full max-w-[1160px] flex-1 px-5 py-6 lg:px-8"
+          >
+            <h2 className="mb-4 text-xl font-bold text-[var(--win-text)]">
+              {currentTab.labelJa}
+            </h2>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {state.activeTab !== 'review' && nextTab && nextTab.id !== 'review' && (
-              <button
-                type="button"
-                onClick={() => goToTab('review')}
-                className="wb-btn-ghost px-3 text-sm"
-              >
-                5. 確認・書き出しへ進む
-                {derived.changeCount > 0 ? `（変更 ${derived.changeCount} 件）` : ''}
-              </button>
-            )}
-            {nextTab && (
-              <button
-                type="button"
-                onClick={() => goToTab(nextTab.id)}
-                className="wb-btn-primary inline-flex items-center gap-1.5 px-4 text-sm"
-              >
-                <span>
-                  次へ: {nextTab.step}. {nextTab.labelJa}
-                </span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+            <Banners onOpenImport={() => setImportOpen(true)} />
+
+            {state.activeTab === 'body' && <BodyTab />}
+            {state.activeTab === 'suspension' && <SuspensionTab />}
+            {state.activeTab === 'powertrain' && <PowertrainTab />}
+            {state.activeTab === 'tyreBrake' && <TyreBrakeTab />}
+            {state.activeTab === 'review' && <ReviewExportTab />}
+
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--win-border)] pt-4">
+              <div>
+                {prevTab && (
+                  <button
+                    type="button"
+                    onClick={() => goToTab(prevTab.id)}
+                    className="win-btn-secondary px-4 text-sm"
+                  >
+                    ← 前の項目へ戻る（{prevTab.labelJa}）
+                  </button>
+                )}
+              </div>
+              <div>
+                {nextTab && (
+                  <button
+                    type="button"
+                    onClick={() => goToTab(nextTab.id)}
+                    className="win-btn-primary px-4 text-sm"
+                  >
+                    次の項目へ進む（{nextTab.labelJa}） →
+                  </button>
+                )}
+              </div>
+            </div>
+          </main>
         </div>
-      </main>
+      </div>
 
       <StatusBar />
 
@@ -153,18 +146,17 @@ export function App({ initialDataset, persistenceOptions }: AppProps = {}) {
 
   if (initError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--wb-bg)] p-6 text-[var(--wb-text)]">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--win-canvas)] p-6 text-[var(--win-text)]">
         <div
           role="alert"
           data-testid="insecure-context-screen"
-          className="wb-sheet max-w-lg border-l-4 border-l-[var(--wb-danger)] p-6 space-y-3"
+          className="win-card max-w-lg space-y-2.5 p-6"
         >
-          <div className="flex items-center gap-2 text-[var(--wb-danger)]">
-            <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <h1 className="text-base font-bold">安全なコンテキスト (HTTPS / localhost) が必要です</h1>
-          </div>
-          <p className="text-sm leading-relaxed text-[var(--wb-text-secondary)]">{initError}</p>
-          <p className="text-xs text-[var(--wb-text-muted)]">
+          <h1 className="text-base font-bold text-[var(--win-danger)]">
+            安全なコンテキスト (HTTPS / localhost) が必要です
+          </h1>
+          <p className="text-sm leading-relaxed text-[var(--win-text)]">{initError}</p>
+          <p className="text-xs text-[var(--win-text-secondary)]">
             GitHub Pages の HTTPS URL またはローカル開発サーバー（localhost）経由でアクセスしてください。
           </p>
         </div>
@@ -174,8 +166,8 @@ export function App({ initialDataset, persistenceOptions }: AppProps = {}) {
 
   if (!dataset) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--wb-bg)] text-sm text-[var(--wb-text-secondary)]">
-        初期化中...
+      <div className="flex min-h-screen items-center justify-center bg-[var(--win-canvas)] text-sm text-[var(--win-text-secondary)]">
+        読み込み中...
       </div>
     );
   }

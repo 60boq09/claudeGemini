@@ -1,4 +1,3 @@
-import { AlertTriangle, CheckCircle2, RotateCcw } from 'lucide-react';
 import {
   collectGripKeySpecs,
   deriveGripSyncState,
@@ -33,12 +32,15 @@ function GripSyncControl({
   const specs = collectGripKeySpecs(tyresDoc, section, direction, secPatches);
   const syncState = deriveGripSyncState(specs);
 
-  const dirJa = direction === 'longitudinal' ? '縦グリップ倍率（加速・制動）' : '横グリップ倍率（コーナリング）';
+  const dirJa =
+    direction === 'longitudinal'
+      ? '縦グリップ倍率（加速・制動）'
+      : '横グリップ倍率（コーナリング）';
 
   if (syncState.status === 'unavailable') {
     return (
-      <div className="bg-[var(--wb-surface-subtle)] px-4 py-3 text-xs text-[var(--wb-text-muted)]">
-        <p className="font-medium">{axleJa} {dirJa}</p>
+      <div className="bg-[var(--win-surface-subtle)] px-4 py-3 text-xs text-[var(--win-text-secondary)]">
+        <p>{axleJa} {dirJa}</p>
         <p className="mt-0.5">対象グリップキーが存在しないため調整できません。</p>
       </div>
     );
@@ -48,21 +50,22 @@ function GripSyncControl({
     return (
       <div
         data-testid={`grip-diverged-${section}-${direction}`}
-        className="border-l-[3px] border-l-[#b4690e] bg-[var(--wb-warn-bg)] px-4 py-3 text-xs text-[var(--wb-text)]"
+        className="bg-[var(--win-warn-bg)] px-4 py-3 text-xs text-[var(--win-text)]"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-semibold">{axleJa} {dirJa}</p>
-          <span className="font-semibold text-[var(--wb-warn)]">個別編集済み（詳細モード設定中）</span>
+          <p className="font-bold">
+            {axleJa} {dirJa}
+          </p>
+          <span className="font-bold text-[var(--win-warn)]">個別編集済</span>
         </div>
-        <p className="mt-1 leading-relaxed text-[var(--wb-text-secondary)]">
-          <code>{syncState.keys.join(' / ')}</code> が個別比率で編集されているため、上書き防止のため同期スライダーを停止しています。
+        <p className="mt-1 leading-relaxed text-[var(--win-text-secondary)]">
+          <code>{syncState.keys.join(' / ')}</code> が個別比率で編集されているため、同期スライダーを停止しています。
         </p>
         <button
           type="button"
           onClick={() => dispatch({ type: 'RESET_GRIP_GROUP', section, direction })}
-          className="wb-btn-secondary mt-2 inline-flex items-center gap-1 px-2.5 text-xs"
+          className="win-btn-secondary mt-2 min-h-[28px] px-3 text-xs"
         >
-          <RotateCcw className="h-3 w-3" aria-hidden="true" />
           元比率（100%）にリセットして再同期
         </button>
       </div>
@@ -74,40 +77,41 @@ function GripSyncControl({
 
   return (
     <div
-      className={`border-l-[3px] px-4 py-3 transition-colors ${
-        isModified
-          ? 'border-l-[var(--wb-accent)] bg-[var(--wb-accent-subtle)]/55'
-          : 'border-l-transparent bg-[var(--wb-surface)]'
+      className={`px-4 py-3 transition-colors ${
+        isModified ? 'bg-[var(--win-accent-tint)]' : 'bg-[var(--win-surface)]'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-sm font-medium text-[var(--wb-text)]">
+          <span className="text-sm text-[var(--win-text)]">
             {axleJa} {dirJa}
           </span>
           {isDetail && (
-            <span className="ml-2 font-mono text-xs text-[var(--wb-text-muted)]">
+            <span className="ml-2 font-mono text-xs text-[var(--win-text-secondary)]">
               ({syncState.keys.join(' + ')})
             </span>
           )}
+          {isModified && (
+            <span className="ml-2 text-xs font-bold text-[var(--win-accent)]">変更済</span>
+          )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <span
-            className="min-w-[3.25rem] text-right font-mono text-sm font-bold tabular-nums text-[var(--wb-accent)]"
+            className="min-w-[3.25rem] text-right text-sm font-bold tabular-nums text-[var(--win-accent)]"
             data-testid={`grip-pct-${section}-${direction}`}
           >
             {pct}%
           </span>
-          <div className="flex w-7 shrink-0 justify-end">
+          <div className="flex w-[56px] shrink-0 justify-end">
             {isModified && (
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'RESET_GRIP_GROUP', section, direction })}
                 title="100% に戻す"
                 aria-label={`${axleJa} ${dirJa} を 100% に戻す`}
-                className="wb-btn-ghost inline-flex h-7 w-7 min-h-0 items-center justify-center p-0 text-[var(--wb-accent)]"
+                className="win-btn-subtle px-1.5 text-xs text-[var(--win-accent)]"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                元に戻す
               </button>
             )}
           </div>
@@ -129,9 +133,9 @@ function GripSyncControl({
             multiplier: Number(e.target.value) / 100,
           })
         }
-        className="param-slider mt-2.5 w-full"
+        className="win-slider mt-2 w-full"
       />
-      <div className="mt-1 flex justify-between font-mono text-xs tabular-nums text-[var(--wb-text-muted)]">
+      <div className="mt-1 flex justify-between text-xs tabular-nums text-[var(--win-text-secondary)]">
         <span>60%</span>
         <span>100% (元値)</span>
         <span>150%</span>
@@ -204,17 +208,12 @@ export function TyreBrakeTab() {
 
   return (
     <div className="space-y-6">
-      {/* Chunk 1: Compound Selector + Grip Ratio Quick Adjust (combined into 1 clean workbench sheet) */}
-      <section className="wb-sheet overflow-hidden">
-        <div className="wb-sheet-header flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-[var(--wb-text)]">
-              コンパウンド選択・グリップ倍率調整
-            </h2>
-            <p className="text-xs text-[var(--wb-text-muted)]">
-              選択中のタイヤコンパウンドのみ編集されます。
-            </p>
-          </div>
+      {/* Compound Selector & Grip Sliders */}
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[var(--win-text)]">
+            コンパウンド選択・グリップ倍率
+          </h3>
           <div className="flex flex-wrap gap-1.5">
             {compounds.map((c) => {
               const selected = c.index === (activeCompound?.index ?? 0);
@@ -226,89 +225,87 @@ export function TyreBrakeTab() {
                   onClick={() =>
                     dispatch({ type: 'SET_SELECTED_COMPOUND', compoundIndex: c.index })
                   }
-                  className={`min-h-[32px] rounded-[4px] border px-3 text-xs font-semibold transition-colors ${
+                  className={`min-h-[30px] rounded border px-3 text-xs transition-colors ${
                     selected
-                      ? 'border-[var(--wb-accent)] bg-[var(--wb-accent)] text-white'
-                      : 'border-[var(--wb-border-strong)] bg-[var(--wb-surface)] text-[var(--wb-text)] hover:bg-[var(--wb-surface-subtle)]'
+                      ? 'border-[var(--win-accent-hover)] bg-[var(--win-accent)] font-bold text-white'
+                      : 'border-[var(--win-border-control)] bg-[var(--win-surface)] text-[var(--win-text)] hover:bg-[var(--win-surface-hover)]'
                   }`}
                 >
-                  #{c.index}: {c.name} ({c.shortName}){c.isDefault ? ' [既定]' : ''}
+                  #{c.index}: {c.name} ({c.shortName}){c.isDefault ? '（既定）' : ''}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 divide-y divide-[var(--wb-border-subtle)] md:grid-cols-2 md:divide-x md:divide-y-0">
-          <div className="divide-y divide-[var(--wb-border-subtle)]">
+        <div className="win-card grid grid-cols-1 divide-y divide-[var(--win-divider)] overflow-hidden md:grid-cols-2 md:divide-x md:divide-y-0">
+          <div className="divide-y divide-[var(--win-divider)]">
             <GripSyncControl section={frontSec} axleJa="フロント" direction="longitudinal" />
             <GripSyncControl section={frontSec} axleJa="フロント" direction="lateral" />
           </div>
-          <div className="divide-y divide-[var(--wb-border-subtle)]">
+          <div className="divide-y divide-[var(--win-divider)]">
             <GripSyncControl section={rearSec} axleJa="リア" direction="longitudinal" />
             <GripSyncControl section={rearSec} axleJa="リア" direction="lateral" />
           </div>
         </div>
       </section>
 
-      {/* Chunk 2: Side-by-side Front & Rear Basic Tyre Spec Sheets */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="wb-sheet overflow-hidden">
-          <div className="wb-sheet-header flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--wb-text)]">フロントタイヤ基本特性</h2>
-            {isDetail && (
-              <span className="font-mono text-xs text-[var(--wb-text-muted)]">[{frontSec}]</span>
-            )}
-          </div>
-          <div className="divide-y divide-[var(--wb-border-subtle)]">
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_name')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_width')!} />
-            <ParamField
-              def={PARAM_DEF_BY_ID.get('tyre.f_radius')!}
-              extraHint={
-                frontRadiusM !== null ? `タイヤ外径: ${(frontRadiusM * 2000).toFixed(1)} mm` : undefined
-              }
-            />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_rate')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_damp')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_p_static')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_p_ideal')!} />
-          </div>
-        </section>
-
-        <section className="wb-sheet overflow-hidden">
-          <div className="wb-sheet-header flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-[var(--wb-text)]">リアタイヤ基本特性</h2>
-            {isDetail && (
-              <span className="font-mono text-xs text-[var(--wb-text-muted)]">[{rearSec}]</span>
-            )}
-          </div>
-          <div className="divide-y divide-[var(--wb-border-subtle)]">
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_name')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_width')!} />
-            <ParamField
-              def={PARAM_DEF_BY_ID.get('tyre.r_radius')!}
-              extraHint={
-                rearRadiusM !== null ? `タイヤ外径: ${(rearRadiusM * 2000).toFixed(1)} mm` : undefined
-              }
-            />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_rate')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_damp')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_p_static')!} />
-            <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_p_ideal')!} />
-          </div>
-        </section>
-      </div>
-
-      {/* Chunk 3: Brakes */}
-      <section className="wb-sheet overflow-hidden">
-        <div className="wb-sheet-header flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[var(--wb-text)]">ブレーキシステム</h2>
+      {/* Front & Rear Basic Tyre Specs */}
+      <section>
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-bold text-[var(--win-text)]">フロントタイヤ基本特性</h3>
           {isDetail && (
-            <span className="font-mono text-xs text-[var(--wb-text-muted)]">brakes.ini [DATA]</span>
+            <span className="font-mono text-xs text-[var(--win-text-secondary)]">[{frontSec}]</span>
           )}
         </div>
-        <div className="divide-y divide-[var(--wb-border-subtle)]">
+        <div className="win-card divide-y divide-[var(--win-divider)] overflow-hidden">
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_name')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_width')!} />
+          <ParamField
+            def={PARAM_DEF_BY_ID.get('tyre.f_radius')!}
+            extraHint={
+              frontRadiusM !== null ? `タイヤ外径: ${(frontRadiusM * 2000).toFixed(1)} mm` : undefined
+            }
+          />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_rate')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_damp')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_p_static')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_p_ideal')!} />
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-bold text-[var(--win-text)]">リアタイヤ基本特性</h3>
+          {isDetail && (
+            <span className="font-mono text-xs text-[var(--win-text-secondary)]">[{rearSec}]</span>
+          )}
+        </div>
+        <div className="win-card divide-y divide-[var(--win-divider)] overflow-hidden">
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_name')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_width')!} />
+          <ParamField
+            def={PARAM_DEF_BY_ID.get('tyre.r_radius')!}
+            extraHint={
+              rearRadiusM !== null ? `タイヤ外径: ${(rearRadiusM * 2000).toFixed(1)} mm` : undefined
+            }
+          />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_rate')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_damp')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_p_static')!} />
+          <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_p_ideal')!} />
+        </div>
+      </section>
+
+      {/* Brakes */}
+      <section>
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-bold text-[var(--win-text)]">ブレーキ</h3>
+          {isDetail && (
+            <span className="font-mono text-xs text-[var(--win-text-secondary)]">brakes.ini [DATA]</span>
+          )}
+        </div>
+        <div className="win-card divide-y divide-[var(--win-divider)] overflow-hidden">
           <ParamField def={PARAM_DEF_BY_ID.get('brk.max_torque')!} />
           <ParamField
             def={PARAM_DEF_BY_ID.get('brk.front_share')!}
@@ -324,61 +321,63 @@ export function TyreBrakeTab() {
         </div>
       </section>
 
-      {/* Detail Mode Tyre Params + Thermal & External .lut Reference Check */}
+      {/* Detail Mode Sections */}
       {isDetail && (
         <>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {(['f', 'r'] as const).map((p) => (
-              <section key={`tyre-detail-${p}`} className="wb-sheet overflow-hidden">
-                <div className="wb-sheet-header flex items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-bold text-[var(--wb-text)]">
-                    {p === 'f' ? 'フロント詳細パラメータ' : 'リア詳細パラメータ'}
-                  </h2>
-                  <span className="font-mono text-xs text-[var(--wb-text-muted)]">
-                    [{p === 'f' ? frontSec : rearSec}]
-                  </span>
-                </div>
-                <div className="divide-y divide-[var(--wb-border-subtle)]">
-                  {TYRE_DETAIL_SUFFIXES.map((s) => (
-                    <ParamField key={s} def={PARAM_DEF_BY_ID.get(`tyre.${p}_${s}`)!} />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
+          {(['f', 'r'] as const).map((p) => (
+            <section key={`tyre-detail-${p}`}>
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <h3 className="text-sm font-bold text-[var(--win-text)]">
+                  {p === 'f' ? 'フロント詳細パラメータ' : 'リア詳細パラメータ'}
+                </h3>
+                <span className="font-mono text-xs text-[var(--win-text-secondary)]">
+                  [{p === 'f' ? frontSec : rearSec}]
+                </span>
+              </div>
+              <div className="win-card divide-y divide-[var(--win-divider)] overflow-hidden">
+                {TYRE_DETAIL_SUFFIXES.map((s) => (
+                  <ParamField key={s} def={PARAM_DEF_BY_ID.get(`tyre.${p}_${s}`)!} />
+                ))}
+              </div>
+            </section>
+          ))}
 
-          <section className="wb-sheet overflow-hidden text-xs">
-            <div className="wb-sheet-header">
-              <h2 className="text-sm font-bold text-[var(--wb-text)]">
-                連動サーマルセクション・外部 .lut ファイル参照チェック（読取専用）
-              </h2>
-            </div>
-            <div className="p-4 space-y-2.5">
-              <p className="text-[var(--wb-text-secondary)]">
-                選択中コンパウンドの連動セクション:{' '}
+          <section className="text-xs">
+            <h3 className="mb-2 text-sm font-bold text-[var(--win-text)]">
+              連動サーマルセクション・外部 .lut 参照チェック
+            </h3>
+            <div className="win-card overflow-hidden">
+              <div className="border-b border-[var(--win-divider)] px-4 py-2.5 text-[var(--win-text-secondary)]">
+                連動セクション:{' '}
                 <code>{activeCompound?.thermalFrontSection ?? 'なし'}</code> /{' '}
                 <code>{activeCompound?.thermalRearSection ?? 'なし'}</code>
-              </p>
+              </div>
               {tyreExternalLuts.length === 0 ? (
-                <p className="text-[var(--wb-text-muted)]">外部 .lut 参照は検出されませんでした。</p>
+                <p className="px-4 py-3 text-[var(--win-text-secondary)]">
+                  外部 .lut 参照は検出されませんでした。
+                </p>
               ) : (
-                <ul className="divide-y divide-[var(--wb-border-subtle)] rounded-[4px] border border-[var(--wb-border)]">
+                <ul className="divide-y divide-[var(--win-divider)]">
                   {tyreExternalLuts.map((ref, idx) => (
-                    <li key={idx} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                      {ref.resolvedPath && !ref.caseMismatch ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--wb-ok)]" aria-hidden="true" />
-                      ) : (
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--wb-warn)]" aria-hidden="true" />
-                      )}
-                      <span className="font-mono text-[var(--wb-text)]">
-                        [{ref.sourceSection}] {ref.sourceKey} = {ref.declaredRef}
+                    <li key={idx} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                      <span
+                        className={`font-bold ${
+                          ref.resolvedPath && !ref.caseMismatch
+                            ? 'text-[var(--win-ok)]'
+                            : 'text-[var(--win-warn)]'
+                        }`}
+                      >
+                        {ref.resolvedPath && !ref.caseMismatch ? '正常' : '注意'}
                       </span>
-                      <span className="text-[var(--wb-text-secondary)]">
+                      <code className="font-mono text-[var(--win-text)]">
+                        [{ref.sourceSection}] {ref.sourceKey} = {ref.declaredRef}
+                      </code>
+                      <span className="text-[var(--win-text-secondary)]">
                         {ref.resolvedPath === null
-                          ? '— 欠落（ファイルが見つかりません）'
+                          ? '（ファイルが見つかりません）'
                           : ref.caseMismatch
-                            ? `— 大文字小文字ずれ（実ファイル: ${ref.resolvedPath}）`
-                            : '— 正常'}
+                            ? `（大文字小文字ずれ: 実ファイル ${ref.resolvedPath}）`
+                            : ''}
                       </span>
                     </li>
                   ))}
