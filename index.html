@@ -3,12 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="学生フォーミュラ（FSAE）チーム向けの Assetto Corsa 車両パラメータ編集・検証・ZIP 書き出しツール（完全ブラウザ内処理）。" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>FSAE × Assetto Corsa 車両パラメータエディタ</title>
     <style>
-      #boot-fallback {
-        opacity: 0;
-        pointer-events: none;
-        animation: boot-fallback-reveal 0.25s ease-out 1.5s forwards;
+      .boot-message-card {
         max-width: 600px;
         margin: 48px auto;
         padding: 24px;
@@ -19,6 +18,11 @@
         font-family: 'BIZ UDPGothic', 'Meiryo', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
         line-height: 1.65;
       }
+      #boot-fallback {
+        opacity: 0;
+        pointer-events: none;
+        animation: boot-fallback-reveal 0.25s ease-out 5s forwards;
+      }
       @keyframes boot-fallback-reveal {
         to {
           opacity: 1;
@@ -28,17 +32,32 @@
     </style>
   </head>
   <body class="antialiased selection:bg-[#cce4f7] selection:text-[#1a1a1a]">
-    <div id="boot-fallback" role="alert">
+    <noscript>
+      <div class="boot-message-card" role="alert">
+        <h1 style="margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #c42b1c;">
+          JavaScript が無効になっています
+        </h1>
+        <p style="margin: 0; font-size: 14px;">
+          このアプリはブラウザ内で車両データを解析・編集するため、JavaScript を有効にして再度開いてください。
+        </p>
+      </div>
+    </noscript>
+    <div id="boot-fallback" class="boot-message-card">
       <h1 style="margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #c42b1c;">
         アプリを起動できませんでした
       </h1>
       <p style="margin: 0 0 8px; font-size: 14px;">
-        このアプリは Web サーバー（GitHub Pages 等の HTTPS 環境、またはローカル開発サーバーの
-        <code>localhost</code>）経由で開く必要があります。
+        読み込みに時間がかかっているか、ローカルファイル（<code>file://</code>）から直接開かれたため起動がブロックされています。
       </p>
-      <p style="margin: 0; font-size: 13px; color: #595959;">
-        HTML ファイルをエクスプローラから直接ダブルクリック（<code>file://</code>）してもブラウザのセキュリティ制約により動作しません。
+      <p style="margin: 0 0 14px; font-size: 13px; color: #595959;">
+        GitHub Pages 等の HTTPS 環境、またはローカル開発サーバー（<code>localhost</code>）経由で開いてください。
       </p>
+      <a
+        href=""
+        style="display: inline-block; padding: 6px 14px; border: 1px solid #8a8a8a; border-radius: 4px; background: #ffffff; color: #1a1a1a; font-size: 13px; text-decoration: none;"
+      >
+        再読み込み
+      </a>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

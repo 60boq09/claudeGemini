@@ -3,9 +3,6 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 
-// Remove static file:// fallback immediately when module script executes
-document.getElementById('boot-fallback')?.remove();
-
 const rootEl = document.getElementById('root');
 if (!rootEl) {
   throw new Error('Root element #root not found');
@@ -16,3 +13,6 @@ createRoot(rootEl).render(
     <App />
   </StrictMode>
 );
+
+// Remove static file:// fallback once root render has been scheduled
+document.getElementById('boot-fallback')?.remove();
