@@ -195,7 +195,7 @@ export function PowertrainTab() {
       </section>
 
       {/* Torque Curve LUT Table */}
-      <section>
+      <section data-lut-table="true">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-[var(--win-text)]">
             トルクカーブ表（{lut?.fileName ?? state.powerCurveResolution?.expectedName ?? 'power.lut'}）
@@ -489,6 +489,7 @@ export function PowertrainTab() {
             return (
               <div
                 key={`GEAR_${gNum}`}
+                data-field-target={`drivetrain.ini::GEARS::GEAR_${gNum}`}
                 className={`px-4 py-3 ${
                   invalid ? 'bg-[var(--win-danger-bg)]' : 'bg-[var(--win-accent-tint)]'
                 }`}

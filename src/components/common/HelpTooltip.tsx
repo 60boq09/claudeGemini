@@ -93,6 +93,12 @@ export function HelpTooltip({
     if (top + tipHeight > vh - margin && rect.top - gap - tipHeight >= margin) {
       top = rect.top - gap - tipHeight;
     }
+    if (top + tipHeight > vh - margin) {
+      top = Math.max(margin, vh - margin - tipHeight);
+    }
+    if (top < margin) {
+      top = margin;
+    }
 
     setCoords({ top, left, ready: true });
   }, []);
@@ -193,7 +199,7 @@ export function HelpTooltip({
               left: coords.left,
               visibility: coords.ready ? 'visible' : 'hidden',
             }}
-            className="z-50 w-[min(340px,calc(100vw-24px))] rounded border border-[#d6d6d6] bg-[var(--win-surface)] p-3 text-xs leading-relaxed text-[var(--win-text)] shadow-md"
+            className="z-50 max-h-[calc(100vh-24px)] w-[min(340px,calc(100vw-24px))] overflow-y-auto rounded border border-[#d6d6d6] bg-[var(--win-surface)] p-3 text-xs leading-relaxed text-[var(--win-text)] shadow-md"
           >
             <p>{tooltipText}</p>
             {cautionText && (

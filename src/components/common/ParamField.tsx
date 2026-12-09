@@ -58,7 +58,11 @@ export function ParamField({
     }
     const num = parseStrictNumber(effectiveRaw);
     if (num === null) return effectiveRaw;
-    return formatFileNumberForUi(def, num, span.rawValue);
+    try {
+      return formatFileNumberForUi(def, num, span.rawValue);
+    } catch {
+      return effectiveRaw;
+    }
   })();
 
   const [draft, setDraft] = useState(canonicalDisplay);
@@ -139,6 +143,7 @@ export function ParamField({
       }`}
       data-param-id={def.id}
       data-param-edited={isEdited ? 'true' : 'false'}
+      data-field-target={section ? `${def.file}::${section}::${keyName}` : undefined}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         {/* Left: Label, understated help toggle, optional detail INI key */}

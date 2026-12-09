@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   MAX_SNAPSHOT_BYTES,
   parseAndEvaluateSnapshotJson,
@@ -15,6 +15,7 @@ import {
   useWorkspaceState,
 } from '../../state/WorkspaceContext';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { useModalFocusTrap } from '../common/useModalFocusTrap';
 
 export interface SnapshotModalProps {
   open: boolean;
@@ -49,22 +50,14 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
   const [deleteTarget, setDeleteTarget] = useState<StoredSnapshot | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  useLayoutEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!open || deleteTarget !== null) return;
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        onCloseRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, deleteTarget]);
+  useModalFocusTrap({
+    open,
+    active: deleteTarget === null,
+    dialogRef,
+    onClose,
+  });
 
   if (!open) return null;
 
@@ -112,7 +105,10 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md">
+      <div
+        ref={dialogRef}
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+      >
         <div className="flex items-center justify-between border-b border-[var(--win-border)] px-6 py-4">
           <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
             スナップショット管理
@@ -207,6 +203,18 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                 </div>
               </div>
 
+              {derived.changeCount > 0 && pendingEval.applicableItems.length > 0 && (
+                <p className="rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] px-3.5 py-2.5 text-xs text-[var(--win-warn)]">
+                  注意：適用すると、現在の未書き出し変更（<strong className="tabular-nums">{derived.changeCount} 件</strong>）はこのスナップショットの内容で置き換わります。
+                </p>
+              )}
+
+              {pendingEval.applicableItems.length === 0 && (
+                <p className="rounded border border-[var(--win-warn-border)] bg-[var(--win-warn-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--win-warn)]">
+                  この車両に適用できる変更項目が 0 件のため、適用できません（現在の編集内容を保護しています）。
+                </p>
+              )}
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -218,6 +226,7 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                 <button
                   type="button"
                   data-testid="confirm-apply-snapshot-button"
+                  disabled={pendingEval.applicableItems.length === 0}
                   onClick={handleConfirmApply}
                   className="win-btn-primary px-4 text-xs"
                 >

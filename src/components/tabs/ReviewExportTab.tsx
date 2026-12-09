@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { DiffEntry } from '../../core/types';
+import { detectTyreCompounds, matchParamDefForTarget } from '../../core/schema';
+import type { DiffEntry, TabId, ValidationIssue } from '../../core/types';
 import {
   useWorkspaceActions,
   useWorkspaceDerived,
@@ -87,6 +88,75 @@ export function ReviewExportTab() {
       entry.kind === 'lut-loss-meta'
     ) {
       dispatch({ type: 'RESET_LUT' });
+    }
+  };
+
+  const resolveIssueTab = (
+    issue: ValidationIssue
+  ): { tab: TabId; needsDetail: boolean; compoundIndex?: number; selector: string | null } | null => {
+    if (state.parsedLut && issue.file === state.parsedLut.fileName) {
+      return { tab: 'powertrain', needsDetail: false, selector: '[data-lut-table="true"]' };
+    }
+    let compoundIndex: number | undefined;
+    if (issue.file === 'tyres.ini' && issue.section) {
+      const compounds = detectTyreCompounds(state.parsedInis.get('tyres.ini'));
+      const matched = compounds.find(
+        (c) =>
+          c.frontSection === issue.section ||
+          c.rearSection === issue.section ||
+          c.thermalFrontSection === issue.section ||
+          c.thermalRearSection === issue.section
+      );
+      if (matched) compoundIndex = matched.index;
+    }
+    if (issue.section && issue.key) {
+      const def = matchParamDefForTarget(issue.file, issue.section, issue.key, state.parsedInis);
+      const rawTarget = `${issue.file}::${issue.section}::${issue.key}`;
+      const escaped =
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? CSS.escape(rawTarget)
+          : rawTarget.replace(/["\\]/g, '\\$&');
+      const selector = `[data-field-target="${escaped}"]`;
+      if (def) {
+        return { tab: def.tab, needsDetail: def.mode === 'detail', compoundIndex, selector };
+      }
+      if (issue.file === 'drivetrain.ini' && issue.section === 'GEARS') {
+        return { tab: 'powertrain', needsDetail: false, selector };
+      }
+    }
+    if (issue.file === 'car.ini') return { tab: 'body', needsDetail: false, selector: null };
+    if (issue.file === 'suspensions.ini') return { tab: 'suspension', needsDetail: false, selector: null };
+    if (issue.file === 'engine.ini' || issue.file === 'drivetrain.ini') {
+      return { tab: 'powertrain', needsDetail: false, selector: null };
+    }
+    if (issue.file === 'tyres.ini' || issue.file === 'brakes.ini') {
+      return { tab: 'tyreBrake', needsDetail: false, compoundIndex, selector: null };
+    }
+    return null;
+  };
+
+  const handleJumpToIssue = (issue: ValidationIssue) => {
+    const target = resolveIssueTab(issue);
+    if (!target) return;
+    if (target.needsDetail && state.editMode !== 'detail') {
+      dispatch({ type: 'SET_EDIT_MODE', editMode: 'detail' });
+    }
+    if (target.compoundIndex !== undefined && state.selectedCompoundIndex !== target.compoundIndex) {
+      dispatch({ type: 'SET_SELECTED_COMPOUND', compoundIndex: target.compoundIndex });
+    }
+    dispatch({ type: 'SET_ACTIVE_TAB', tab: target.tab });
+    if (target.selector) {
+      const sel = target.selector;
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (!el) return;
+        el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        const focusable =
+          el.querySelector<HTMLElement>(
+            'input:not([type="range"]):not([type="hidden"]), select, textarea'
+          ) ?? el.querySelector<HTMLElement>('input, button');
+        focusable?.focus();
+      }, 40);
     }
   };
 
@@ -272,10 +342,19 @@ export function ReviewExportTab() {
         </div>
       </section>
 
-      {/* Validation Issues */}
-      {(validation.blockingErrors.length > 0 ||
-        validation.userWarnings.length > 0 ||
-        validation.baseWarnings.length > 0) && (
+      {/* Validation Issues (or explicit OK confirmation when 0 issues) */}
+      {validation.blockingErrors.length === 0 &&
+      validation.userWarnings.length === 0 &&
+      validation.baseWarnings.length === 0 ? (
+        <div
+          data-testid="validation-ok-banner"
+          className="win-card flex items-center justify-between gap-2 px-4 py-3 text-xs"
+        >
+          <span className="font-bold text-[var(--win-ok)]">
+            検証結果：エラー・警告はありません（このまま ZIP を書き出せます）
+          </span>
+        </div>
+      ) : (
         <section className="space-y-3">
           {validation.blockingErrors.length > 0 && (
             <div
@@ -285,14 +364,28 @@ export function ReviewExportTab() {
               <h3 className="text-xs font-bold text-[var(--win-danger)]">
                 編集由来のエラー（書き出し前に修正が必要: {validation.blockingErrors.length} 件）
               </h3>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--win-text)]">
-                {validation.blockingErrors.map((e) => (
-                  <li key={e.id}>
-                    <code>{e.file}</code>
-                    {e.section ? ` [${e.section}]` : ''}
-                    {e.key ? ` ${e.key}` : ''}: {e.messageJa}
-                  </li>
-                ))}
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--win-text)]">
+                {validation.blockingErrors.map((e) => {
+                  const jumpTarget = resolveIssueTab(e);
+                  return (
+                    <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span>
+                        • <code>{e.file}</code>
+                        {e.section ? ` [${e.section}]` : ''}
+                        {e.key ? ` ${e.key}` : ''}: {e.messageJa}
+                      </span>
+                      {jumpTarget && (
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToIssue(e)}
+                          className="win-btn-secondary min-h-[24px] shrink-0 px-2 text-xs text-[var(--win-accent)]"
+                        >
+                          該当項目へ移動
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -302,13 +395,27 @@ export function ReviewExportTab() {
               <h3 className="text-xs font-bold text-[var(--win-warn)]">
                 編集項目に関する警告（確認のうえ書き出し可能: {validation.userWarnings.length} 件）
               </h3>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--win-text)]">
-                {validation.userWarnings.map((w) => (
-                  <li key={w.id}>
-                    <code>{w.file}</code>
-                    {w.section ? ` [${w.section}]` : ''}: {w.messageJa}
-                  </li>
-                ))}
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--win-text)]">
+                {validation.userWarnings.map((w) => {
+                  const jumpTarget = resolveIssueTab(w);
+                  return (
+                    <li key={w.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span>
+                        • <code>{w.file}</code>
+                        {w.section ? ` [${w.section}]` : ''}: {w.messageJa}
+                      </span>
+                      {jumpTarget && (
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToIssue(w)}
+                          className="win-btn-secondary min-h-[24px] shrink-0 px-2 text-xs text-[var(--win-accent)]"
+                        >
+                          該当項目へ移動
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}

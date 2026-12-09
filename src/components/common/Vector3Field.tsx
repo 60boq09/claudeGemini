@@ -107,6 +107,7 @@ export function Vector3Field({ def }: Vector3FieldProps) {
 
   return (
     <div
+      data-field-target={section ? `${def.file}::${section}::${def.key}` : undefined}
       className={`px-4 py-3 transition-colors ${
         hasError
           ? 'bg-[var(--win-danger-bg)]'

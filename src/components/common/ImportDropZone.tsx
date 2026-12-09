@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { useId, useRef, useState, type DragEvent } from 'react';
 import type { WebkitFileSystemEntry } from '../../core/archive';
 import {
   useWorkspaceActions,
@@ -6,6 +6,7 @@ import {
   useWorkspaceState,
 } from '../../state/WorkspaceContext';
 import { ConfirmModal } from './ConfirmModal';
+import { useModalFocusTrap } from './useModalFocusTrap';
 
 export interface ImportDropZoneProps {
   open: boolean;
@@ -30,23 +31,14 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
 
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
-  const onCloseRef = useRef(onClose);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open || pendingLoad !== null) return;
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        onCloseRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, pendingLoad]);
+  useModalFocusTrap({
+    open,
+    active: pendingLoad === null,
+    dialogRef,
+    onClose,
+  });
 
   if (!open) return null;
 
@@ -115,8 +107,11 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="w-full max-w-xl overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md">
-          <div className="flex items-center justify-between px-6 pt-5 pb-3">
+        <div
+          ref={dialogRef}
+          className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+        >
+          <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-3">
             <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
               車両データの読み込み
             </h2>
@@ -130,7 +125,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
             </button>
           </div>
 
-          <div className="space-y-4 px-6 pb-5">
+          <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-5">
             <div
               onDragOver={(e) => {
                 e.preventDefault();

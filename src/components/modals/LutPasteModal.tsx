@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { parsePastedLutTable, type TorqueImportUnit } from '../../core/lutPatcher';
 import type { LutPointRaw } from '../../core/types';
+import { useModalFocusTrap } from '../common/useModalFocusTrap';
 
 export interface LutPasteModalProps {
   open: boolean;
@@ -12,28 +13,26 @@ export function LutPasteModal({ open, onClose, onApply }: LutPasteModalProps) {
   const [rawText, setRawText] = useState('');
   const [unit, setUnit] = useState<TorqueImportUnit>('Nm');
   const titleId = useId();
-  const onCloseRef = useRef(onClose);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+  useModalFocusTrap({
+    open,
+    dialogRef,
+    onClose,
+  });
 
   const parsed = useMemo(() => {
     if (!rawText.trim()) return null;
-    return parsePastedLutTable(rawText, unit);
+    try {
+      return parsePastedLutTable(rawText, unit);
+    } catch {
+      return {
+        ok: false as const,
+        errorLine: 1,
+        messageJa: '貼り付けデータの解析中に予期しない数値形式が検出されました。入力値を確認してください。',
+      };
+    }
   }, [rawText, unit]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        onCloseRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
 
   if (!open) return null;
 
@@ -44,7 +43,10 @@ export function LutPasteModal({ open, onClose, onApply }: LutPasteModalProps) {
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md">
+      <div
+        ref={dialogRef}
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+      >
         <div className="flex items-center justify-between border-b border-[var(--win-border)] px-6 py-4">
           <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
             Excel / CSV データの貼付インポート

@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { useModalFocusTrap } from './useModalFocusTrap';
 
 export interface ConfirmModalProps {
   open: boolean;
@@ -12,9 +13,6 @@ export interface ConfirmModalProps {
   onSecondary?: () => void;
   onCancel: () => void;
 }
-
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function ConfirmModal({
   open,
@@ -31,49 +29,13 @@ export function ConfirmModal({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
-  const onCancelRef = useRef(onCancel);
 
-  useLayoutEffect(() => {
-    onCancelRef.current = onCancel;
-  }, [onCancel]);
-
-  useEffect(() => {
-    if (!open) return;
-    const prevFocus = document.activeElement as HTMLElement | null;
-    cancelBtnRef.current?.focus();
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        onCancelRef.current();
-        return;
-      }
-      if (ev.key === 'Tab' && dialogRef.current) {
-        const focusables = Array.from(
-          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = document.activeElement as HTMLElement | null;
-        if (ev.shiftKey) {
-          if (!active || active === first || !dialogRef.current.contains(active)) {
-            ev.preventDefault();
-            last.focus();
-          }
-        } else if (!active || active === last || !dialogRef.current.contains(active)) {
-          ev.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      if (prevFocus && prevFocus.isConnected) {
-        prevFocus.focus();
-      }
-    };
-  }, [open]);
+  useModalFocusTrap({
+    open,
+    dialogRef,
+    initialFocusRef: cancelBtnRef,
+    onClose: onCancel,
+  });
 
   if (!open) return null;
 
@@ -86,9 +48,9 @@ export function ConfirmModal({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-lg overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
       >
-        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-2">
+        <div className="flex shrink-0 items-start justify-between gap-3 px-6 pt-5 pb-2">
           <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
             {title}
           </h2>
@@ -102,11 +64,11 @@ export function ConfirmModal({
           </button>
         </div>
 
-        <div className="px-6 py-3 text-sm leading-relaxed text-[var(--win-text-secondary)]">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-3 text-sm leading-relaxed text-[var(--win-text-secondary)]">
           {children}
         </div>
 
-        <div className="mt-2 flex flex-wrap justify-end gap-2 border-t border-[var(--win-border)] bg-[var(--win-canvas)] px-6 py-3.5">
+        <div className="mt-2 flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--win-border)] bg-[var(--win-canvas)] px-6 py-3.5">
           <button
             ref={cancelBtnRef}
             type="button"

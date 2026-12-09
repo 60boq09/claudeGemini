@@ -292,4 +292,53 @@ describe('uiAcceptance.test.tsx', () => {
     fireEvent.blur(massInput);
     expect(massInput.value).toBe('275.8');
   });
+
+  it('jumps from ReviewExportTab error directly to the target input (not tooltip button) and disables snapshot apply when 0 items are applicable', async () => {
+    const preset = await createPresetDataset();
+    const otherCar = await buildAnonymizedDataset();
+    render(<App initialDataset={preset} persistenceOptions={makeIsolatedPersistOpts('jump-snap')} />);
+
+    // 0 errors/warnings -> validation-ok-banner is shown on ReviewExportTab
+    fireEvent.click(screen.getByRole('tab', { name: /確認・書き出し/ }));
+    expect(screen.getByTestId('validation-ok-banner').textContent).toContain('エラー・警告はありません');
+
+    // Trigger a blocking error on GEAR_R (+1.0), return to ReviewExportTab, and click 該当項目へ移動
+    fireEvent.click(screen.getByRole('tab', { name: /パワー・駆動系/ }));
+    const gearRInput = screen.getByLabelText('リバースギア比 (GEAR_R)') as HTMLInputElement;
+    fireEvent.change(gearRInput, { target: { value: '1.0' } });
+    fireEvent.blur(gearRInput);
+
+    fireEvent.click(screen.getByRole('tab', { name: /確認・書き出し/ }));
+    const jumpBtn = screen.getByRole('button', { name: '該当項目へ移動' });
+    fireEvent.click(jumpBtn);
+
+    // Wait for requestAnimationFrame focus inside handleJumpToIssue
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const focusedGearR = screen.getByLabelText('リバースギア比 (GEAR_R)') as HTMLInputElement;
+    expect(document.activeElement).toBe(focusedGearR);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    // Snapshot with 0 applicable items must disable confirm-apply-snapshot-button
+    const inapplicableSnap = createSnapshotExportJson({
+      baseHash: otherCar.baseHash,
+      fileHashes: otherCar.fileHashes,
+      name: '適用可能 0 件スナップショット',
+      memo: '',
+      filePatches: {
+        iniValues: {
+          'car.ini': {
+            HEADER: { VERSION: '999' },
+          },
+        },
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /スナップショット/ }));
+    const textarea = screen.getByPlaceholderText(/スナップショット JSON をここに貼り付けて/);
+    fireEvent.change(textarea, { target: { value: serializeSnapshotExportJson(inapplicableSnap) } });
+    fireEvent.click(screen.getByRole('button', { name: '貼り付けた JSON を検証して確認へ進む' }));
+
+    const applyBtn = screen.getByTestId('confirm-apply-snapshot-button') as HTMLButtonElement;
+    expect(applyBtn.disabled).toBe(true);
+    expect(screen.getByTestId('snapshot-import-preview').textContent).toContain('適用できる変更項目が 0 件');
+  });
 });
