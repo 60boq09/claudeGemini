@@ -297,10 +297,18 @@ export function normalizeLutEdit(doc: LutParsedDocument, lutEdit: LutEditPatch |
   const lossPct = lutEdit.drivetrainLossPct ?? null;
 
   if (lutEdit.mode === 'reconstruct') {
+    const rows = lutEdit.reconstructedRows ?? [];
+    if (
+      lossPct === null &&
+      rows.length === doc.rows.length &&
+      rows.every((r, i) => r.x === doc.rows[i].rawX && r.y === doc.rows[i].rawY)
+    ) {
+      return undefined;
+    }
     return {
       fileName: lutEdit.fileName,
       mode: 'reconstruct',
-      reconstructedRows: lutEdit.reconstructedRows ?? [],
+      reconstructedRows: rows,
       drivetrainLossPct: lossPct,
     };
   }
@@ -426,6 +434,13 @@ export function patchLutBytes(
 
   // Reconstruct mode (FR-02-3 rules ①-⑤)
   const effectiveRows = getLutEffectiveRows(doc, lutEdit);
+  if (
+    lutEdit.drivetrainLossPct == null &&
+    effectiveRows.length === doc.rows.length &&
+    effectiveRows.every((r, i) => r.x === doc.rows[i].rawX && r.y === doc.rows[i].rawY)
+  ) {
+    return { bytes: originalBytes.slice(), changed: false, reconstructed: false, patchedRowIndices };
+  }
   const eol = doc.decoded.majorityEol;
   // R7: Ensure ASCII delimiter when encoding is shift_jis (e.g. if original used \u3000 around '|')
   const delim =
@@ -748,8 +763,20 @@ export function parsePastedLutTable(rawText: string, unit: TorqueImportUnit = 'N
     }
 
     dataStarted = true;
-    const xFormatted = formatDecimal(xNum, Math.min(countSignificantDecimals(rawX), 2));
     const yConverted = yNum * factor;
+    if (
+      !Number.isFinite(xNum) ||
+      !Number.isFinite(yConverted) ||
+      Math.abs(xNum) >= 1e15 ||
+      Math.abs(yConverted) >= 1e15
+    ) {
+      return {
+        ok: false,
+        errorLine: entry.lineNo,
+        messageJa: `${entry.lineNo} 行目の数値が許容範囲（±1e15 未満）を超えています: "${entry.text}"`,
+      };
+    }
+    const xFormatted = formatDecimal(xNum, Math.min(countSignificantDecimals(rawX), 2));
     const yDigits = unit === 'Nm' ? Math.max(countSignificantDecimals(rawY), 2) : 2;
     const yFormatted = formatDecimal(yConverted, yDigits);
 

@@ -173,4 +173,32 @@ describe('lutPatcher.ts', () => {
     expect(bomRes.bytes.slice(0, 3)).toEqual(new Uint8Array([0xef, 0xbb, 0xbf]));
     expect(new TextDecoder().decode(bomRes.bytes.slice(3))).toBe('1000|22\r\n3000|50\r\n');
   });
+
+  it('rejects extreme torque values (>= 1e15 after unit conversion) cleanly without throwing RangeError', () => {
+    const res = parsePastedLutTable('1000 200000000000000\n2000 200000000000000', 'kgfm');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.errorLine).toBe(1);
+      expect(res.messageJa).toContain('許容範囲');
+    }
+  });
+
+  it('treats identical-row reconstruct patch with no drivetrain loss as unchanged (changed: false)', () => {
+    const raw = enc.encode('; header\n1000|10\n2000|20\n');
+    const doc = parseLutBytes('power.lut', raw);
+    const edit: LutEditPatch = {
+      fileName: 'power.lut',
+      mode: 'reconstruct',
+      reconstructedRows: [
+        { x: '1000', y: '10' },
+        { x: '2000', y: '20' },
+      ],
+      drivetrainLossPct: null,
+    };
+    const res = patchLutBytes(raw, doc, edit);
+    expect(res.changed).toBe(false);
+    expect(res.reconstructed).toBe(false);
+    expect(res.bytes).toEqual(raw);
+    verifyPatchedLut(raw, doc, edit, res);
+  });
 });

@@ -88,6 +88,22 @@ describe('diff.ts', () => {
     if (tableDiff && tableDiff.kind === 'lut-reconstruct-table') {
       expect(tableDiff.afterRows).toHaveLength(2);
     }
+
+    // Reconstruct with rows identical to original must produce 0 diffs
+    const identicalRecon = buildDiffEntries({
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: {
+        iniValues: {},
+        lutEdit: {
+          fileName: 'power.lut',
+          mode: 'reconstruct',
+          reconstructedRows: docs.parsedLut!.rows.map((r) => ({ x: r.rawX, y: r.rawY })),
+          drivetrainLossPct: null,
+        },
+      },
+    });
+    expect(identicalRecon).toHaveLength(0);
   });
 
   it('produces CP932-safe decoded preview text and null previewText for unsupported binary files', async () => {

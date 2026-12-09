@@ -215,4 +215,49 @@ describe('validator.ts', () => {
       )
     ).toBe(true);
   });
+
+  it('formats hard/soft range validation messages in UI units (e.g. % instead of ratio)', async () => {
+    const raw = createAnonymizedFsaeFiles();
+    const dataset = await buildDatasetFromMap(raw);
+    const docs = parseWorkspaceDocuments(dataset);
+    const res = validateWorkspace({
+      dataset,
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: {
+        iniValues: {
+          'suspensions.ini': { BASIC: { CG_LOCATION: '1.5' } },
+        },
+      },
+    });
+    const cgErr = res.blockingErrors.find((e) => e.key === 'CG_LOCATION');
+    expect(cgErr).toBeDefined();
+    expect(cgErr?.messageJa).toContain('100 %');
+    expect(cgErr?.messageJa).toContain('150 %');
+  });
+
+  it('handles scaled UI values exceeding 1e15 without throwing RangeError', async () => {
+    const raw = createAnonymizedFsaeFiles();
+    const dataset = await buildDatasetFromMap(raw);
+    const docs = parseWorkspaceDocuments(dataset);
+    const res = validateWorkspace({
+      dataset,
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: {
+        iniValues: {
+          'suspensions.ini': {
+            BASIC: { WHEELBASE: '5e13' },
+            FRONT: { ROD_LENGTH: '5e13' },
+          },
+        },
+      },
+    });
+    const rodErr = res.blockingErrors.find((e) => e.key === 'ROD_LENGTH');
+    expect(rodErr).toBeDefined();
+    expect(rodErr?.messageJa).toContain('mm');
+    const wbWarn = res.userWarnings.find((w) => w.key === 'WHEELBASE');
+    expect(wbWarn).toBeDefined();
+    expect(wbWarn?.messageJa).toContain('mm');
+  });
 });

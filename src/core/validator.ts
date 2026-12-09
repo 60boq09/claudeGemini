@@ -6,6 +6,7 @@ import {
   MAX_ABS_NUMERIC_VALUE,
   PARAM_DEFS,
   detectTyreCompounds,
+  formatFileNumberForUi,
   getEffectiveIniRawValue,
   resolveFuelSection,
 } from './schema';
@@ -27,28 +28,42 @@ function hasNonAscii(str: string): boolean {
   return false;
 }
 
+function formatUiValueWithUnit(def: ParamDef, fileVal: number): string {
+  const uiVal = def.toUi ? def.toUi(fileVal) : fileVal;
+  const uiStr =
+    !Number.isFinite(uiVal) || Math.abs(uiVal) >= MAX_ABS_NUMERIC_VALUE
+      ? String(uiVal)
+      : formatFileNumberForUi(def, fileVal);
+  return def.unitUi ? `${uiStr} ${def.unitUi}` : uiStr;
+}
+
 export function checkHardRange(def: ParamDef, val: number): string | null {
   if (def.hardMin !== undefined) {
     if (def.hardMinExclusive ? val <= def.hardMin : val < def.hardMin) {
       const op = def.hardMinExclusive ? 'より大きい' : '以上の';
-      return `${def.labelJa} (${def.key}) は ${def.hardMin} ${def.unitFile}${op}値である必要があります（現在: ${val}）。`;
+      return `${def.labelJa} (${def.key}) は ${formatUiValueWithUnit(def, def.hardMin)}${op}値である必要があります（現在: ${formatUiValueWithUnit(def, val)}）。`;
     }
   }
   if (def.hardMax !== undefined) {
     if (def.hardMaxExclusive ? val >= def.hardMax : val > def.hardMax) {
       const op = def.hardMaxExclusive ? '未満の' : '以下の';
-      return `${def.labelJa} (${def.key}) は ${def.hardMax} ${def.unitFile}${op}値である必要があります（現在: ${val}）。`;
+      return `${def.labelJa} (${def.key}) は ${formatUiValueWithUnit(def, def.hardMax)}${op}値である必要があります（現在: ${formatUiValueWithUnit(def, val)}）。`;
     }
   }
   return null;
 }
 
 function checkSoftRange(def: ParamDef, val: number): string | null {
+  const unitSuffix = def.unitUi ? ` ${def.unitUi}` : '';
   if (def.softMin !== undefined && val < def.softMin) {
-    return `${def.labelJa} (${def.key}) が FSAE 車両の一般的な範囲（${def.softMin}〜${def.softMax ?? '∞'} ${def.unitFile}）を下回っています（現在: ${val}）。`;
+    const minStr = formatFileNumberForUi(def, def.softMin);
+    const maxStr = def.softMax !== undefined ? formatFileNumberForUi(def, def.softMax) : '∞';
+    return `${def.labelJa} (${def.key}) が FSAE 車両の一般的な範囲（${minStr}〜${maxStr}${unitSuffix}）を下回っています（現在: ${formatUiValueWithUnit(def, val)}）。`;
   }
   if (def.softMax !== undefined && val > def.softMax) {
-    return `${def.labelJa} (${def.key}) が FSAE 車両の一般的な範囲（${def.softMin ?? '-∞'}〜${def.softMax} ${def.unitFile}）を上回っています（現在: ${val}）。`;
+    const minStr = def.softMin !== undefined ? formatFileNumberForUi(def, def.softMin) : '-∞';
+    const maxStr = formatFileNumberForUi(def, def.softMax);
+    return `${def.labelJa} (${def.key}) が FSAE 車両の一般的な範囲（${minStr}〜${maxStr}${unitSuffix}）を上回っています（現在: ${formatUiValueWithUnit(def, val)}）。`;
   }
   return null;
 }

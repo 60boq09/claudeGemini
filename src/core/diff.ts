@@ -168,16 +168,24 @@ export function buildDiffEntries(params: {
     const effectiveRows = getLutEffectiveRows(parsedLut, lutEdit);
 
     if (lutEdit.mode === 'reconstruct') {
-      entries.push({
-        kind: 'lut-reconstruct-table',
-        file: parsedLut.fileName,
-        beforeRows: parsedLut.rows.map((r) => ({ x: r.rawX, y: r.rawY })),
-        afterRows: effectiveRows,
-        droppedCommentsCount: parsedLut.interRowCommentCount + parsedLut.inlineCommentCount,
-        droppedBlankOrMalformedCount:
-          parsedLut.interRowBlankCount + parsedLut.malformedLines.length,
-        drivetrainLossPct: lutEdit.drivetrainLossPct ?? null,
-      });
+      const isIdenticalToBase =
+        lutEdit.drivetrainLossPct == null &&
+        effectiveRows.length === parsedLut.rows.length &&
+        effectiveRows.every(
+          (r, i) => r.x === parsedLut.rows[i].rawX && r.y === parsedLut.rows[i].rawY
+        );
+      if (!isIdenticalToBase) {
+        entries.push({
+          kind: 'lut-reconstruct-table',
+          file: parsedLut.fileName,
+          beforeRows: parsedLut.rows.map((r) => ({ x: r.rawX, y: r.rawY })),
+          afterRows: effectiveRows,
+          droppedCommentsCount: parsedLut.interRowCommentCount + parsedLut.inlineCommentCount,
+          droppedBlankOrMalformedCount:
+            parsedLut.interRowBlankCount + parsedLut.malformedLines.length,
+          drivetrainLossPct: lutEdit.drivetrainLossPct ?? null,
+        });
+      }
     } else {
       // row-patch mode
       if (lutEdit.drivetrainLossPct != null) {

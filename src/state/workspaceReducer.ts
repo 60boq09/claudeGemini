@@ -452,16 +452,17 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         const rows = (cur.reconstructedRows ?? []).map((r, i) =>
           i === action.rowIndex ? { ...r, [action.col]: trimmed } : r
         );
+        const normalized = normalizeLutEdit(lut, {
+          fileName: lut.fileName,
+          mode: 'reconstruct',
+          reconstructedRows: rows,
+          drivetrainLossPct: cur.drivetrainLossPct ?? null,
+        });
         return {
           ...state,
           filePatches: {
             ...state.filePatches,
-            lutEdit: {
-              fileName: lut.fileName,
-              mode: 'reconstruct',
-              reconstructedRows: rows,
-              drivetrainLossPct: cur.drivetrainLossPct ?? null,
-            },
+            lutEdit: normalized,
           },
           dirtySource: 'user',
         };
@@ -506,12 +507,12 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
           y: last ? last.y : '0',
         };
       }
-      const nextEdit: LutEditPatch = {
+      const nextEdit = normalizeLutEdit(lut, {
         fileName: lut.fileName,
         mode: 'reconstruct',
         reconstructedRows: [...rows, newRow],
         drivetrainLossPct: state.filePatches.lutEdit?.drivetrainLossPct ?? null,
-      };
+      });
       return {
         ...state,
         filePatches: { ...state.filePatches, lutEdit: nextEdit },
@@ -525,12 +526,12 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       const rows = getLutInputRows(lut, state.filePatches.lutEdit).filter(
         (_, i) => i !== action.rowIndex
       );
-      const nextEdit: LutEditPatch = {
+      const nextEdit = normalizeLutEdit(lut, {
         fileName: lut.fileName,
         mode: 'reconstruct',
         reconstructedRows: rows,
         drivetrainLossPct: state.filePatches.lutEdit?.drivetrainLossPct ?? null,
-      };
+      });
       return {
         ...state,
         filePatches: { ...state.filePatches, lutEdit: nextEdit },
@@ -546,12 +547,12 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         const xb = parseStrictNumber(b.x) ?? Number.POSITIVE_INFINITY;
         return xa - xb;
       });
-      const nextEdit: LutEditPatch = {
+      const nextEdit = normalizeLutEdit(lut, {
         fileName: lut.fileName,
         mode: 'reconstruct',
         reconstructedRows: rows,
         drivetrainLossPct: state.filePatches.lutEdit?.drivetrainLossPct ?? null,
-      };
+      });
       return {
         ...state,
         filePatches: { ...state.filePatches, lutEdit: nextEdit },
@@ -562,12 +563,12 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
     case 'REPLACE_LUT_ROWS': {
       const lut = state.parsedLut;
       if (!lut || lut.decoded.encoding === 'unsupported') return state;
-      const nextEdit: LutEditPatch = {
+      const nextEdit = normalizeLutEdit(lut, {
         fileName: lut.fileName,
         mode: 'reconstruct',
         reconstructedRows: action.rows.map((r) => ({ x: r.x, y: r.y })),
         drivetrainLossPct: state.filePatches.lutEdit?.drivetrainLossPct ?? null,
-      };
+      });
       return {
         ...state,
         filePatches: { ...state.filePatches, lutEdit: nextEdit },
