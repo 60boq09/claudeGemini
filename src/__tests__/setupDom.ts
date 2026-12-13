@@ -1,4 +1,4 @@
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 afterEach(() => {
@@ -16,4 +16,7 @@ if (typeof window !== 'undefined' && typeof window.isSecureContext === 'undefine
     value: true,
     configurable: true,
   });
+}
+if (typeof window !== 'undefined') {
+  window.scrollTo = vi.fn();
 }

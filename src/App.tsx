@@ -5,7 +5,7 @@ import { ImportDropZone } from './components/common/ImportDropZone';
 import { Banners } from './components/layout/Banners';
 import { Header } from './components/layout/Header';
 import { StatusBar } from './components/layout/StatusBar';
-import { TabNav, WORKFLOW_TABS } from './components/layout/TabNav';
+import { TabNav, WORKFLOW_TABS, useGoToTab } from './components/layout/TabNav';
 import { SnapshotModal } from './components/modals/SnapshotModal';
 import { BodyTab } from './components/tabs/BodyTab';
 import { PowertrainTab } from './components/tabs/PowertrainTab';
@@ -14,14 +14,13 @@ import { SuspensionTab } from './components/tabs/SuspensionTab';
 import { TyreBrakeTab } from './components/tabs/TyreBrakeTab';
 import {
   WorkspaceProvider,
-  useWorkspaceDispatch,
   useWorkspaceState,
   type WorkspaceProviderProps,
 } from './state/WorkspaceContext';
 
 function WorkspaceShell() {
   const state = useWorkspaceState();
-  const dispatch = useWorkspaceDispatch();
+  const goToTab = useGoToTab();
   const [importOpen, setImportOpen] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
@@ -32,13 +31,6 @@ function WorkspaceShell() {
     currentIdx >= 0 && currentIdx < WORKFLOW_TABS.length - 1
       ? WORKFLOW_TABS[currentIdx + 1]
       : null;
-
-  const goToTab = (tabId: (typeof WORKFLOW_TABS)[number]['id']) => {
-    dispatch({ type: 'SET_ACTIVE_TAB', tab: tabId });
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  };
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--win-canvas)] text-[var(--win-text)]">

@@ -18,10 +18,22 @@ export const WORKFLOW_TABS: ReadonlyArray<{
   { id: 'review', step: 5, labelJa: '確認・書き出し' },
 ];
 
+export function useGoToTab(): (tab: TabId) => void {
+  const state = useWorkspaceState();
+  const dispatch = useWorkspaceDispatch();
+  return (tab: TabId) => {
+    if (tab === state.activeTab) return;
+    dispatch({ type: 'SET_ACTIVE_TAB', tab });
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+}
+
 export function TabNav() {
   const state = useWorkspaceState();
   const derived = useWorkspaceDerived();
-  const dispatch = useWorkspaceDispatch();
+  const goToTab = useGoToTab();
 
   const errorCount = derived.validation.blockingErrors.length;
   const tablistRef = useRef<HTMLDivElement>(null);
@@ -58,7 +70,7 @@ export function TabNav() {
     }
     if (nextIdx !== null) {
       const targetTab = WORKFLOW_TABS[nextIdx];
-      dispatch({ type: 'SET_ACTIVE_TAB', tab: targetTab.id });
+      goToTab(targetTab.id);
       document.getElementById(`tab-${targetTab.id}`)?.focus();
     }
   };
@@ -85,7 +97,7 @@ export function TabNav() {
                 aria-controls={`tabpanel-${tab.id}`}
                 tabIndex={active ? 0 : -1}
                 data-tab-id={tab.id}
-                onClick={() => dispatch({ type: 'SET_ACTIVE_TAB', tab: tab.id })}
+                onClick={() => goToTab(tab.id)}
                 onKeyDown={(e) => {
                   if (
                     e.key === 'ArrowDown' ||

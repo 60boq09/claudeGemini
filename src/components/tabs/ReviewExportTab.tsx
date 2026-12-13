@@ -145,11 +145,19 @@ export function ReviewExportTab() {
       dispatch({ type: 'SET_SELECTED_COMPOUND', compoundIndex: target.compoundIndex });
     }
     dispatch({ type: 'SET_ACTIVE_TAB', tab: target.tab });
+    const scrollToTop = () => {
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
     if (target.selector) {
       const sel = target.selector;
       window.setTimeout(() => {
         const el = document.querySelector<HTMLElement>(sel);
-        if (!el) return;
+        if (!el) {
+          scrollToTop();
+          return;
+        }
         el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
         const focusable =
           el.querySelector<HTMLElement>(
@@ -157,6 +165,8 @@ export function ReviewExportTab() {
           ) ?? el.querySelector<HTMLElement>('input, button');
         focusable?.focus();
       }, 40);
+    } else {
+      scrollToTop();
     }
   };
 

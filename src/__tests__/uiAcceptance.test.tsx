@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { WishboneFrontViewSvg } from '../components/charts/WishboneFrontViewSvg';
 import { computeBaseHash, computeFileHash } from '../core/hash';
 import { createPresetDataset } from '../core/preset';
 import { createSnapshotExportJson, serializeSnapshotExportJson } from '../core/snapshot';
@@ -341,5 +342,197 @@ describe('uiAcceptance.test.tsx', () => {
     const applyBtn = screen.getByTestId('confirm-apply-snapshot-button') as HTMLButtonElement;
     expect(applyBtn.disabled).toBe(true);
     expect(screen.getByTestId('snapshot-import-preview').textContent).toContain('適用できる変更項目が 0 件');
+  });
+
+  const baseDwbCoords = {
+    carTopFront: [0.38, -0.025, 0.13] as [number, number, number],
+    carTopRear: [0.38, -0.025, -0.13] as [number, number, number],
+    carBottomFront: [0.355, -0.135, 0.14] as [number, number, number],
+    carBottomRear: [0.355, -0.135, -0.14] as [number, number, number],
+    tyreTop: [0.05, 0.085, 0] as [number, number, number],
+    tyreBottom: [0.032, -0.108, 0.015] as [number, number, number],
+    trackM: 1.22,
+    tyreRadiusM: 0.228,
+    tyreWidthM: 0.185,
+    rimRadiusM: 0.135,
+  };
+
+  it('DWB SVG: integrates out-of-view bottom/top RC labels without duplicate signs or overlay arrows', () => {
+    const { rerender } = render(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          ...baseDwbCoords,
+          carTopFront: [0.38, 0.17, 0.13],
+          carTopRear: [0.38, 0.17, -0.13],
+        }}
+      />
+    );
+    expect(screen.getByTestId('wishbone-rc-diagram-value').textContent).toMatch(/^地面下 \d+ mm（図の下）$/);
+    expect(screen.getByTestId('wishbone-front-view-svg').textContent).not.toContain('▼ 画面外');
+    expect(screen.getByTestId('wishbone-front-view-svg').textContent).not.toContain('(-');
+    expect(screen.getByTestId('wishbone-rc-label-group').getAttribute('data-rc-placement')).toBe('bottom-right');
+    expect(screen.getByTestId('wishbone-front-view-svg').getAttribute('aria-label')).toContain('瞬間中心は図の右外');
+
+    rerender(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          carTopFront: [0.22, 0.22, 0.1],
+          carTopRear: [0.22, 0.22, -0.1],
+          carBottomFront: [0.22, 0.02, 0.1],
+          carBottomRear: [0.22, 0.02, -0.1],
+          tyreTop: [0.05, -0.1, 0],
+          tyreBottom: [0.05, -0.3, 0],
+          trackM: 1.22,
+          tyreRadiusM: 0.228,
+        }}
+      />
+    );
+    expect(screen.getByTestId('wishbone-rc-diagram-value').textContent).toMatch(/^地上 \d+ mm（図の上）$/);
+    expect(screen.getByTestId('wishbone-front-view-svg').textContent).not.toContain('▲ 画面外');
+    expect(screen.getByTestId('wishbone-rc-label-group').getAttribute('data-rc-placement')).toBe('bottom-left');
+  });
+
+  it('DWB SVG: shows parallel label for near-parallel arms and handles degenerate zero-length arms as uncomputable', () => {
+    const { rerender } = render(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          ...baseDwbCoords,
+          carBottomFront: [0.355, -0.2157, 0.14],
+          carBottomRear: [0.355, -0.2157, -0.14],
+        }}
+      />
+    );
+    expect(screen.getByTestId('wishbone-parallel-label').textContent).toBe('上下アーム平行（瞬間中心 ∞）');
+    expect(screen.queryByTestId('wishbone-ic-offscreen-label')).toBeNull();
+    expect(screen.getByTestId('wishbone-rc-diagram-value').textContent).toBe('地面下 203 mm（図の下）');
+    expect(screen.getByTestId('wishbone-front-view-svg').getAttribute('aria-label')).toContain('上下アーム平行');
+
+    rerender(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          ...baseDwbCoords,
+          carTopFront: [0.05, 0.085, 0.13],
+          carTopRear: [0.05, 0.085, -0.13],
+        }}
+      />
+    );
+    expect(screen.queryByTestId('wishbone-parallel-label')).toBeNull();
+    expect(screen.getByTestId('wishbone-rc-diagram-value').textContent).toBe('算出不可');
+  });
+
+  it('DWB SVG: places below-ground RC at bottom-right with stroke halo, aligns rounding boundary, and keeps bottom off-screen arrow clear of RC label', () => {
+    const { rerender } = render(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          ...baseDwbCoords,
+          carBottomRear: [0.355, -0.2157, -0.14],
+        }}
+      />
+    );
+    expect(screen.getByTestId('wishbone-rc-height').textContent).toBe('RC: 地面下 80 mm');
+    expect(screen.getByTestId('wishbone-rc-diagram-value').textContent).toBe('地面下 80 mm');
+    expect(screen.getByTestId('wishbone-rc-label-group').getAttribute('data-rc-placement')).toBe('bottom-right');
+    expect(screen.getByTestId('wishbone-rc-diagram-value').getAttribute('paint-order')).toBe('stroke');
+
+    // Rounding boundary (-0.3 mm rounds to "地上 0 mm" -> bottom-left)
+    rerender(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          carTopFront: [0.4, 0.0998, 0.1],
+          carTopRear: [0.4, 0.0998, -0.1],
+          carBottomFront: [0.4, -0.1002, 0.1],
+          carBottomRear: [0.4, -0.1002, -0.1],
+          tyreTop: [0.05, 0.1, 0],
+          tyreBottom: [0.05, -0.1, 0],
+          trackM: 1.2,
+          tyreRadiusM: 0.23,
+        }}
+      />
+    );
+    expect(screen.getByTestId('wishbone-rc-diagram-value').textContent).toBe('地上 0 mm');
+    expect(screen.getByTestId('wishbone-rc-label-group').getAttribute('data-rc-placement')).toBe('bottom-left');
+
+    // Bottom off-screen IC arrow colliding with long estimated bottom-right RC label lifts above RC label
+    rerender(
+      <WishboneFrontViewSvg
+        title="フロント DWB"
+        coords={{
+          carTopFront: [0.22, -0.02, 0.1],
+          carTopRear: [0.22, -0.02, -0.1],
+          carBottomFront: [0.22, -0.14, 0.1],
+          carBottomRear: [0.22, -0.14, -0.1],
+          tyreTop: [0.05, 0.18, 0],
+          tyreBottom: [0.05, 0.03, 0],
+        }}
+      />
+    );
+    const arrow = screen.getByTestId('wishbone-ic-offscreen-arrow');
+    expect(Number(arrow.getAttribute('y'))).toBeLessThan(215);
+  });
+
+  it('resets scroll on direct tab clicks and keyboard navigation, ignores active tab re-click, and handles ReviewExportTab jump scrolling and missing-target fallback', async () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    try {
+      const preset = await createPresetDataset();
+      render(<App initialDataset={preset} persistenceOptions={makeIsolatedPersistOpts('tab-scroll')} />);
+
+      // First direct tab click (body -> review)
+      fireEvent.click(screen.getByRole('tab', { name: /確認・書き出し/ }));
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' });
+
+      // Second direct tab click (review -> suspension)
+      scrollSpy.mockClear();
+      const suspTab = screen.getByRole('tab', { name: /サスペンション/ });
+      fireEvent.click(suspTab);
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' });
+
+      // Re-clicking already active tab must NOT trigger unnecessary scrollTo
+      scrollSpy.mockClear();
+      fireEvent.click(suspTab);
+      expect(scrollSpy).not.toHaveBeenCalled();
+
+      // Keyboard navigation (ArrowRight: suspension -> powertrain) resets scroll
+      fireEvent.keyDown(suspTab, { key: 'ArrowRight' });
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' });
+
+      // Trigger a blocking error on GEAR_R (+1.0), go to ReviewExportTab, and click 該当項目へ移動
+      const gearRInput = screen.getByLabelText('リバースギア比 (GEAR_R)') as HTMLInputElement;
+      fireEvent.change(gearRInput, { target: { value: '1.0' } });
+      fireEvent.blur(gearRInput);
+      fireEvent.click(screen.getByRole('tab', { name: /確認・書き出し/ }));
+
+      scrollSpy.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: '該当項目へ移動' }));
+      const focusedGearR = screen.getByLabelText('リバースギア比 (GEAR_R)') as HTMLInputElement;
+      await waitFor(() => {
+        expect(document.activeElement).toBe(focusedGearR);
+      });
+      // When target element exists, handleJumpToIssue scrolls to element and MUST NOT call window.scrollTo(0)
+      expect(scrollSpy).not.toHaveBeenCalled();
+
+      // When target element cannot be found on jump, fallback scrolls to top
+      fireEvent.click(screen.getByRole('tab', { name: /確認・書き出し/ }));
+      scrollSpy.mockClear();
+      const qsSpy = vi.spyOn(document, 'querySelector').mockReturnValueOnce(null);
+      try {
+        fireEvent.click(screen.getByRole('button', { name: '該当項目へ移動' }));
+        await waitFor(() => {
+          expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+        });
+      } finally {
+        qsSpy.mockRestore();
+      }
+    } finally {
+      scrollSpy.mockRestore();
+    }
   });
 });
