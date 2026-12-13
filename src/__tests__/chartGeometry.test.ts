@@ -55,6 +55,8 @@ describe('chartGeometry.ts', () => {
     expect(wbPreset.rollCenterHeightMm).toBeCloseTo(39.3, 0);
     expect(wbPreset.rollCenterOutOfView).toBeNull();
     expect(wbPreset.instantCenterLabel).not.toBeNull();
+    expect(wbPreset.instantCenterLabel!.x).toBe(14);
+    expect(wbPreset.instantCenterLabel!.y).toBe(76);
     const presetTyreBox = {
       left: wbPreset.tyre.leftX,
       right: wbPreset.tyre.rightX,
@@ -153,6 +155,150 @@ describe('chartGeometry.ts', () => {
       tyreBottom: [0.032, -0.108, 0.015],
     });
     expect(wbEstimated.isEstimatedScale).toBe(true);
+  });
+
+  it('classifies near-parallel arms (< 0.3 deg) as visual parallel while keeping RC height continuous across 0.3 deg', () => {
+    const wbNearParallel = computeWishboneFrontViewGeometry({
+      carTopFront: [0.38, -0.025, 0.13],
+      carTopRear: [0.38, -0.025, -0.13],
+      carBottomFront: [0.355, -0.2157, 0.14],
+      carBottomRear: [0.355, -0.2157, -0.14],
+      tyreTop: [0.05, 0.085, 0],
+      tyreBottom: [0.032, -0.108, 0.015],
+      trackM: 1.22,
+      tyreRadiusM: 0.228,
+      tyreWidthM: 0.185,
+      rimRadiusM: 0.135,
+    });
+    expect(wbNearParallel.isParallelArms).toBe(true);
+    expect(wbNearParallel.instantCenter).toBeNull();
+    expect(wbNearParallel.instantCenterOffscreen).toBeNull();
+    expect(wbNearParallel.rollCenterHeightMm).toBeCloseTo(-203.4, 0);
+    expect(wbNearParallel.rollCenterOutOfView).toBe('bottom');
+
+    const makeNearParallelCase = (angleDiffDeg: number) => {
+      const upperSlope = 0.11 / 0.33;
+      const upperAngleRad = Math.atan(upperSlope);
+      const lowerSlope = Math.tan(upperAngleRad + (angleDiffDeg * Math.PI) / 180);
+      const lowerDx = 0.323;
+      const lowerCarY = -0.108 - lowerSlope * lowerDx;
+      return computeWishboneFrontViewGeometry({
+        carTopFront: [0.38, -0.025, 0.13],
+        carTopRear: [0.38, -0.025, -0.13],
+        carBottomFront: [0.355, lowerCarY, 0.14],
+        carBottomRear: [0.355, lowerCarY, -0.14],
+        tyreTop: [0.05, 0.085, 0],
+        tyreBottom: [0.032, -0.108, 0.015],
+        trackM: 1.22,
+        tyreRadiusM: 0.228,
+      });
+    };
+    const wbJustInside = makeNearParallelCase(0.299);
+    const wbJustOutside = makeNearParallelCase(0.301);
+    expect(wbJustInside.isParallelArms).toBe(true);
+    expect(wbJustOutside.isParallelArms).toBe(false);
+    expect(wbJustInside.rollCenterHeightMm).not.toBeNull();
+    expect(wbJustOutside.rollCenterHeightMm).not.toBeNull();
+    expect(
+      Math.abs(wbJustInside.rollCenterHeightMm! - wbJustOutside.rollCenterHeightMm!)
+    ).toBeLessThan(0.05);
+  });
+
+  it('flags top and bottom out-of-view roll centers and keeps in-view below-ground RC unclamped', () => {
+    const wbBelowOutOfView = computeWishboneFrontViewGeometry({
+      carTopFront: [0.38, 0.15, 0.13],
+      carTopRear: [0.38, 0.15, -0.13],
+      carBottomFront: [0.355, -0.135, 0.14],
+      carBottomRear: [0.355, -0.135, -0.14],
+      tyreTop: [0.05, 0.085, 0],
+      tyreBottom: [0.032, -0.108, 0.015],
+      trackM: 1.22,
+      tyreRadiusM: 0.228,
+      tyreWidthM: 0.185,
+      rimRadiusM: 0.135,
+    });
+    expect(wbBelowOutOfView.rollCenterHeightMm).toBeCloseTo(-167, 0);
+    expect(wbBelowOutOfView.rollCenterOutOfView).toBe('bottom');
+
+    const wbBelowInView = computeWishboneFrontViewGeometry({
+      carTopFront: [0.38, -0.025, 0.13],
+      carTopRear: [0.38, -0.025, -0.13],
+      carBottomFront: [0.355, -0.135, 0.14],
+      carBottomRear: [0.355, -0.2157, -0.14],
+      tyreTop: [0.05, 0.085, 0],
+      tyreBottom: [0.032, -0.108, 0.015],
+      trackM: 1.22,
+      tyreRadiusM: 0.228,
+      tyreWidthM: 0.185,
+      rimRadiusM: 0.135,
+    });
+    expect(wbBelowInView.rollCenterHeightMm).toBeCloseTo(-80, 0);
+    expect(wbBelowInView.rollCenterOutOfView).toBeNull();
+
+    const wbTopOutOfView = computeWishboneFrontViewGeometry({
+      carTopFront: [0.22, 0.22, 0.1],
+      carTopRear: [0.22, 0.22, -0.1],
+      carBottomFront: [0.22, 0.02, 0.1],
+      carBottomRear: [0.22, 0.02, -0.1],
+      tyreTop: [0.05, -0.1, 0],
+      tyreBottom: [0.05, -0.3, 0],
+      trackM: 1.22,
+      tyreRadiusM: 0.228,
+    });
+    expect(wbTopOutOfView.rollCenterHeightMm).toBeGreaterThan(800);
+    expect(wbTopOutOfView.rollCenterOutOfView).toBe('top');
+  });
+
+  it('handles degenerate zero-length arms and inverted parallel arms without invalid geometry', () => {
+    const wbDegenerate = computeWishboneFrontViewGeometry({
+      carTopFront: [0.05, 0.085, 0.13],
+      carTopRear: [0.05, 0.085, -0.13],
+      carBottomFront: [0.355, -0.135, 0.14],
+      carBottomRear: [0.355, -0.135, -0.14],
+      tyreTop: [0.05, 0.085, 0],
+      tyreBottom: [0.032, -0.108, 0.015],
+      trackM: 1.22,
+      tyreRadiusM: 0.228,
+    });
+    expect(wbDegenerate.isParallelArms).toBe(false);
+    expect(wbDegenerate.instantCenter).toBeNull();
+    expect(wbDegenerate.rollCenter).toBeNull();
+    expect(wbDegenerate.rollCenterHeightMm).toBeNull();
+
+    const wbInverted = computeWishboneFrontViewGeometry({
+      carTopFront: [0.4, 0.1, 0.1],
+      carTopRear: [0.4, 0.1, -0.1],
+      carBottomFront: [0.05, -0.1, 0.1],
+      carBottomRear: [0.05, -0.1, -0.1],
+      tyreTop: [0.05, 0.1, 0],
+      tyreBottom: [0.4, -0.101, 0],
+      trackM: 1.2,
+      tyreRadiusM: 0.23,
+    });
+    expect(wbInverted.isParallelArms).toBe(true);
+    expect(wbInverted.upperExtensionLine).not.toBeNull();
+    const invDx = Math.abs(wbInverted.upperExtensionLine!.x2 - wbInverted.upperExtensionLine!.x1);
+    const invDy = Math.abs(wbInverted.upperExtensionLine!.y2 - wbInverted.upperExtensionLine!.y1);
+    expect(invDx).toBeGreaterThan(20);
+    expect(invDy / invDx).toBeLessThan(0.1);
+  });
+
+  it('picks top-right IC label when IC is outboard to the right of the tyre so leader avoids chassis and tyre', () => {
+    const wbRightIc = computeWishboneFrontViewGeometry({
+      carTopFront: [0.38, 0.06, 0.13],
+      carTopRear: [0.38, 0.06, -0.13],
+      carBottomFront: [0.355, -0.135, 0.14],
+      carBottomRear: [0.355, -0.135, -0.14],
+      tyreTop: [0.05, 0.01, 0],
+      tyreBottom: [0.032, -0.065, 0.015],
+      trackM: 1.22,
+      tyreRadiusM: 0.228,
+    });
+    expect(wbRightIc.instantCenterInView).toBe(true);
+    expect(wbRightIc.instantCenter!.x).toBeGreaterThan(wbRightIc.tyre.rightX);
+    expect(wbRightIc.instantCenterLabel).not.toBeNull();
+    expect(wbRightIc.instantCenterLabel!.anchor).toBe('end');
+    expect(wbRightIc.instantCenterLabel!.leaderX1).toBeGreaterThan(wbRightIc.tyre.rightX);
   });
 
   it('computes power curve paths (with optional dashed crank path) and shift chart lines', () => {

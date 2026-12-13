@@ -37,7 +37,7 @@ function formatRollCenterLabel(rcMm: number | null, isEstimated: boolean): strin
   const rounded = Math.round(rcMm);
   const suffix = isEstimated ? '（推定）' : '';
   if (rounded < 0) {
-    return `地面下 ${Math.abs(rounded)} mm (${rounded} mm)${suffix}`;
+    return `地面下 ${Math.abs(rounded)} mm${suffix}`;
   }
   return `地上 ${rounded} mm${suffix}`;
 }
@@ -48,6 +48,13 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
   const tyrePath = buildTyrePath(tyre);
 
   const rcLabelValue = formatRollCenterLabel(g.rollCenterHeightMm, g.isEstimatedScale);
+  const rcOutOfViewSuffix =
+    g.rollCenterOutOfView === 'bottom'
+      ? '（図の下）'
+      : g.rollCenterOutOfView === 'top'
+        ? '（図の上）'
+        : '';
+  const rcDiagramValue = `${rcLabelValue}${rcOutOfViewSuffix}`;
 
   // Dynamically lift centerline top if RC is high above chassis, keeping space for label
   const rcTopNeed =
@@ -76,11 +83,62 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           : '↓';
   const offscreenText = offscreen ? `${offscreenArrow} 瞬間中心（画面外）` : null;
 
+  // Place RC label on bottom-right when rounded RC display is below ground so placement always
+  // matches the displayed label (e.g. -0.4 mm rounds to "地上 0 mm" -> bottom-left).
+  const roundedRcMm =
+    g.rollCenterHeightMm !== null && Number.isFinite(g.rollCenterHeightMm)
+      ? Math.round(g.rollCenterHeightMm)
+      : null;
+  const isRcBelowGround = roundedRcMm !== null && roundedRcMm < 0;
+  const rcLabelX = isRcBelowGround ? g.viewWidth - 14 : 14;
+  const rcLabelAnchor: 'start' | 'end' = isRcBelowGround ? 'end' : 'start';
+  const rcTitleY = isRcBelowGround ? 227 : 224;
+  const rcValueY = isRcBelowGround ? 244 : 242;
+
   // Leader line from "ロールセンター" label to RC marker (never crosses centerline)
   const rcTargetY = g.rollCenterClampedY ?? g.groundY;
-  const rcLeaderX2 = g.centerlineX - 7;
-  const rcLeaderY2 =
-    rcTargetY > 210 ? rcTargetY - 4 : rcTargetY + 6;
+  const rcLeaderX1 = isRcBelowGround ? rcLabelX - 102 : 114;
+  const rcLeaderY1 = rcTitleY - 5;
+  const rcLeaderX2 = isRcBelowGround ? g.centerlineX + 8 : g.centerlineX - 7;
+  const rcLeaderY2 = isRcBelowGround ? rcTargetY + 2 : rcTargetY + 6;
+
+  // Keep edge arrow clear of the RC label (and contact-patch label) for long bottom labels
+  const rcEstimatedWidthPx = Math.max(108, rcDiagramValue.length * 10.5);
+  const rcLabelLeft = isRcBelowGround ? rcLabelX - rcEstimatedWidthPx - 6 : rcLabelX - 4;
+  const rcLabelRight = isRcBelowGround ? rcLabelX + 4 : rcLabelX + rcEstimatedWidthPx + 6;
+  const rcLabelTop = rcTitleY - 16;
+
+  let offscreenArrowX = offscreen ? Math.max(12, Math.min(g.viewWidth - 12, offscreen.x)) : 0;
+  let offscreenArrowY = offscreen ? Math.max(36, Math.min(g.viewHeight - 12, offscreen.y + 4)) : 0;
+  if (
+    offscreen &&
+    offscreenArrowX >= rcLabelLeft &&
+    offscreenArrowX <= rcLabelRight &&
+    offscreenArrowY >= rcLabelTop
+  ) {
+    const contactLabelLeft = tyre.centerX - 28;
+    const contactLabelRight = tyre.centerX + 28;
+    offscreenArrowY = rcLabelTop - 4;
+    if (offscreenArrowX >= contactLabelLeft && offscreenArrowX <= contactLabelRight) {
+      offscreenArrowX = Math.max(12, contactLabelLeft - 8);
+    }
+  }
+
+  const icAriaStatus = g.isParallelArms
+    ? '上下アーム平行・瞬間中心無限遠'
+    : g.instantCenterInView
+      ? '瞬間中心は図内'
+      : offscreen
+        ? `瞬間中心は図の${
+            offscreen.side === 'left'
+              ? '左外'
+              : offscreen.side === 'right'
+                ? '右外'
+                : offscreen.side === 'top'
+                  ? '上外'
+                  : '下外'
+          }`
+        : '瞬間中心算出不可';
 
   return (
     <div className="space-y-2">
@@ -103,7 +161,7 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
         viewBox={`0 0 ${g.viewWidth} ${g.viewHeight}`}
         className="h-auto w-full rounded border border-[var(--win-border)] bg-white"
         role="img"
-        aria-label={`${title} ダブルウィッシュボーン片輪正面図（ロールセンター ${rcLabelValue}）`}
+        aria-label={`${title} ダブルウィッシュボーン片輪正面図（${icAriaStatus}、ロールセンター ${rcDiagramValue}）`}
         data-testid="wishbone-front-view-svg"
       >
         {/* 1. 車体（角丸台形） */}
@@ -129,7 +187,8 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           fill="#222222"
           paintOrder="stroke"
           stroke="#FFFFFF"
-          strokeWidth={3}
+          strokeWidth={3.5}
+          strokeLinejoin="round"
         >
           車体
         </text>
@@ -155,7 +214,8 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           textAnchor="middle"
           paintOrder="stroke"
           stroke="#FFFFFF"
-          strokeWidth={3}
+          strokeWidth={3.5}
+          strokeLinejoin="round"
         >
           中心線
         </text>
@@ -282,7 +342,7 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           strokeWidth={0.9}
         />
 
-        {/* 10. ロールセンター（画面内は赤い二重丸、画面外クランプ時は ▲/▼＋画面外） */}
+        {/* 10. ロールセンター（画面内は赤い二重丸。画面外時はラベル側の「（図の上）／（図の下）」で示す） */}
         {g.rollCenter && g.rollCenterClampedY !== null && g.rollCenterOutOfView === null && (
           <g>
             <circle
@@ -297,25 +357,7 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           </g>
         )}
 
-        {g.rollCenter && g.rollCenterClampedY !== null && g.rollCenterOutOfView !== null && (
-          <g>
-            <text
-              x={g.centerlineX}
-              y={g.rollCenterClampedY + 4}
-              fontSize="13"
-              fontWeight="700"
-              fill="#B42318"
-              textAnchor="middle"
-              paintOrder="stroke"
-              stroke="#FFFFFF"
-              strokeWidth={3}
-            >
-              {g.rollCenterOutOfView === 'top' ? '▲ 画面外' : '▼ 画面外'}
-            </text>
-          </g>
-        )}
-
-        {/* 11. ラベル（最小 13px・白地コントラスト 4.5:1 以上・衝突回避） */}
+        {/* 11. ラベル（最小 13px・白地コントラスト 4.5:1 以上・白縁取り付き・衝突回避） */}
         {g.instantCenter && g.instantCenterInView && g.instantCenterLabel && (
           <g>
             <text
@@ -326,7 +368,8 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
               textAnchor={g.instantCenterLabel.anchor}
               paintOrder="stroke"
               stroke="#FFFFFF"
-              strokeWidth={3}
+              strokeWidth={3.5}
+              strokeLinejoin="round"
             >
               瞬間中心
             </text>
@@ -353,14 +396,15 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
               textAnchor={offscreen.side === 'right' ? 'end' : 'start'}
               paintOrder="stroke"
               stroke="#FFFFFF"
-              strokeWidth={3}
+              strokeWidth={3.5}
+              strokeLinejoin="round"
               data-testid="wishbone-ic-offscreen-label"
             >
               {offscreenText}
             </text>
             <text
-              x={Math.max(12, Math.min(g.viewWidth - 12, offscreen.x))}
-              y={Math.max(36, Math.min(g.viewHeight - 12, offscreen.y + 4))}
+              x={offscreenArrowX}
+              y={offscreenArrowY}
               fontSize="13"
               fontWeight="700"
               fill="#8A5000"
@@ -373,7 +417,9 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
               }
               paintOrder="stroke"
               stroke="#FFFFFF"
-              strokeWidth={3}
+              strokeWidth={3.5}
+              strokeLinejoin="round"
+              data-testid="wishbone-ic-offscreen-arrow"
             >
               {offscreenArrow}
             </text>
@@ -389,24 +435,52 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
             fill="#8A5000"
             paintOrder="stroke"
             stroke="#FFFFFF"
-            strokeWidth={3}
+            strokeWidth={3.5}
+            strokeLinejoin="round"
+            data-testid="wishbone-parallel-label"
           >
             上下アーム平行（瞬間中心 ∞）
           </text>
         )}
 
-        {/* ロールセンターラベル（地面の下・左側、中心線と重ねない） */}
-        <g>
-          <text x={14} y={224} fontSize="14" fontWeight="700" fill="#222222">
+        {/* ロールセンターラベル（地上は左下、地面下は右下へ配置し作図線との重なりを回避） */}
+        <g
+          data-testid="wishbone-rc-label-group"
+          data-rc-placement={isRcBelowGround ? 'bottom-right' : 'bottom-left'}
+        >
+          <text
+            x={rcLabelX}
+            y={rcTitleY}
+            fontSize="14"
+            fontWeight="700"
+            fill="#222222"
+            textAnchor={rcLabelAnchor}
+            paintOrder="stroke"
+            stroke="#FFFFFF"
+            strokeWidth={3.5}
+            strokeLinejoin="round"
+          >
             ロールセンター
           </text>
-          <text x={14} y={242} fontSize="13" fontWeight="700" fill="#B42318">
-            {rcLabelValue}
+          <text
+            x={rcLabelX}
+            y={rcValueY}
+            fontSize="13"
+            fontWeight="700"
+            fill="#B42318"
+            textAnchor={rcLabelAnchor}
+            paintOrder="stroke"
+            stroke="#FFFFFF"
+            strokeWidth={3.5}
+            strokeLinejoin="round"
+            data-testid="wishbone-rc-diagram-value"
+          >
+            {rcDiagramValue}
           </text>
           {g.rollCenter && g.rollCenterClampedY !== null && g.rollCenterOutOfView === null && (
             <line
-              x1={114}
-              y1={217}
+              x1={rcLeaderX1}
+              y1={rcLeaderY1}
               x2={rcLeaderX2}
               y2={rcLeaderY2}
               stroke="#E24B4A"
@@ -424,7 +498,8 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           textAnchor="middle"
           paintOrder="stroke"
           stroke="#FFFFFF"
-          strokeWidth={3}
+          strokeWidth={3.5}
+          strokeLinejoin="round"
         >
           タイヤ
         </text>
@@ -434,6 +509,10 @@ export function WishboneFrontViewSvg({ title, coords }: WishboneFrontViewSvgProp
           fontSize="13"
           fill="#555555"
           textAnchor="middle"
+          paintOrder="stroke"
+          stroke="#FFFFFF"
+          strokeWidth={3.5}
+          strokeLinejoin="round"
         >
           接地点
         </text>

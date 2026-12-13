@@ -312,7 +312,42 @@ function rectsOverlap(a: Rect2D, b: Rect2D, pad = 2): boolean {
   );
 }
 
-/** Choose a non-overlapping position for the in-view "瞬間中心" label among 4 candidates. */
+/** Liang-Barsky segment vs axis-aligned rectangle intersection test. */
+function segmentIntersectsRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  r: Rect2D
+): boolean {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let t0 = 0;
+  let t1 = 1;
+  const checks: Array<[number, number]> = [
+    [-dx, x1 - r.left],
+    [dx, r.right - x1],
+    [-dy, y1 - r.top],
+    [dy, r.bottom - y1],
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) <= 1e-9) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+/** Choose a non-overlapping position for the in-view "瞬間中心" label among 5 candidates. */
 function pickInstantCenterLabel(
   ic: Point2D,
   obstacles: Rect2D[],
@@ -323,11 +358,27 @@ function pickInstantCenterLabel(
   const labelW = 58;
   const labelH = 16;
 
-  const candidates: Array<{ x: number; y: number; anchor: 'start' | 'end' }> = [
-    { x: 14, y: 76, anchor: 'start' }, // top-left open space (matches target visual)
-    { x: 14, y: Math.max(minY + 18, Math.min(groundY - 12, ic.y - 42)), anchor: 'start' },
-    { x: 14, y: Math.max(minY + 18, Math.min(groundY - 10, ic.y + 42)), anchor: 'start' },
-    { x: viewWidth - 14, y: minY + 16, anchor: 'end' },
+  const candidates: Array<{
+    x: number;
+    y: number;
+    anchor: 'start' | 'middle' | 'end';
+    priorityPenalty: number;
+  }> = [
+    { x: 14, y: 76, anchor: 'start', priorityPenalty: 0 }, // top-left open space (matches target visual)
+    {
+      x: 14,
+      y: Math.max(minY + 18, Math.min(groundY - 12, ic.y - 42)),
+      anchor: 'start',
+      priorityPenalty: 250,
+    },
+    {
+      x: 14,
+      y: Math.max(minY + 18, Math.min(groundY - 10, ic.y + 42)),
+      anchor: 'start',
+      priorityPenalty: 250,
+    },
+    { x: viewWidth - 14, y: minY + 14, anchor: 'end', priorityPenalty: 350 },
+    { x: 236, y: minY + 14, anchor: 'middle', priorityPenalty: 350 },
   ];
 
   const icBox: Rect2D = {
@@ -341,8 +392,13 @@ function pickInstantCenterLabel(
   let bestScore = Infinity;
 
   for (const cand of candidates) {
-    const left = cand.anchor === 'start' ? cand.x : cand.x - labelW;
-    const right = cand.anchor === 'start' ? cand.x + labelW : cand.x;
+    const left =
+      cand.anchor === 'start'
+        ? cand.x
+        : cand.anchor === 'middle'
+          ? cand.x - labelW / 2
+          : cand.x - labelW;
+    const right = left + labelW;
     const box: Rect2D = {
       left,
       right,
@@ -363,25 +419,40 @@ function pickInstantCenterLabel(
       }
     }
 
-    const leaderX1 = cand.anchor === 'start' ? left + labelW * 0.55 : left + labelW * 0.45;
+    const leaderX1 =
+      cand.anchor === 'start'
+        ? left + labelW * 0.55
+        : cand.anchor === 'middle'
+          ? cand.x
+          : left + labelW * 0.45;
     const leaderY1 = ic.y >= cand.y ? box.bottom + 3 : box.top - 3;
-    const dist = Math.hypot(ic.x - leaderX1, ic.y - leaderY1);
-    const score = penalty + dist;
+    const vx = ic.x - leaderX1;
+    const vy = ic.y - leaderY1;
+    const dist = Math.hypot(vx, vy);
+    const len = dist || 1;
+    const trim = Math.min(6, len * 0.25);
+    const leaderX2 = ic.x - (vx / len) * trim;
+    const leaderY2 = ic.y - (vy / len) * trim;
+
+    // Penalize leader lines that cut across obstacles (e.g., chassis or tyre)
+    for (const obs of obstacles) {
+      if (segmentIntersectsRect(leaderX1, leaderY1, leaderX2, leaderY2, obs)) {
+        penalty += 1200;
+      }
+    }
+
+    const score = penalty + cand.priorityPenalty + dist;
 
     if (score < bestScore) {
       bestScore = score;
-      const vx = ic.x - leaderX1;
-      const vy = ic.y - leaderY1;
-      const len = Math.hypot(vx, vy) || 1;
-      const trim = Math.min(6, len * 0.25);
       bestPlacement = {
         x: cand.x,
         y: cand.y,
         anchor: cand.anchor,
         leaderX1,
         leaderY1,
-        leaderX2: ic.x - (vx / len) * trim,
-        leaderY2: ic.y - (vy / len) * trim,
+        leaderX2,
+        leaderY2,
         box,
       };
     }
@@ -576,8 +647,16 @@ export function computeWishboneFrontViewGeometry(
   const dy1 = uOutY - uInY;
   const dx2 = lOutX - lInX;
   const dy2 = lOutY - lInY;
+  const len1 = Math.hypot(dx1, dy1);
+  const len2 = Math.hypot(dx2, dy2);
+  const isDegenerateArm = len1 <= 1e-6 || len2 <= 1e-6;
   const denom = dx1 * dy2 - dy1 * dx2;
-  const isParallelArms = Math.abs(denom) <= 1e-6;
+  // Visual-only parallel threshold (0.3 deg). Physical RC height is computed via exact homogeneous
+  // line intersection below so RC stays completely continuous across the 0.3 deg boundary.
+  const PARALLEL_SIN_THRESHOLD = Math.sin((0.3 * Math.PI) / 180);
+  const isParallelArms =
+    !isDegenerateArm &&
+    (Math.abs(denom) <= 1e-12 || Math.abs(denom) / (len1 * len2) < PARALLEL_SIN_THRESHOLD);
 
   // Clip viewport below the dedicated top banner band (y >= 26)
   const clipMinX = 10;
@@ -595,141 +674,275 @@ export function computeWishboneFrontViewGeometry(
   let rollCenter: Point2D | null = null;
   let rollCenterHeightMm: number | null = null;
 
-  if (!isParallelArms) {
-    const t = ((lInX - uInX) * dy2 - (lInY - uInY) * dx2) / denom;
-    const icWorldX = uInX + t * dx1;
-    const icWorldY = uInY + t * dy1;
-    const icPx = project(icWorldX, icWorldY);
-    instantCenter = icPx;
-
-    instantCenterInView =
-      icPx.x >= clipMinX && icPx.x <= clipMaxX && icPx.y >= clipMinY && icPx.y <= clipMaxY;
+  if (!isDegenerateArm) {
+    // Exact homogeneous intersection IC_h = L1 x L2 = (icWx, icWy, icWw)
+    // Remains exact and numerically continuous all the way through exact parallelism (icWw = 0).
+    const a1 = -dy1;
+    const b1 = dx1;
+    const c1 = dy1 * uInX - dx1 * uInY;
+    const a2 = -dy2;
+    const b2 = dx2;
+    const c2 = dy2 * lInX - dx2 * lInY;
+    const icWx = b1 * c2 - b2 * c1;
+    const icWy = c1 * a2 - c2 * a1;
+    const icWw = a1 * b2 - a2 * b1;
 
     // Pure physical Roll Center = intersection of line (C, IC) with centerline (X = 0)
-    const rcDx = icWorldX - contactWorldX;
-    if (Math.abs(rcDx) > 1e-6) {
-      const s = (0 - contactWorldX) / rcDx;
-      const rcWorldY = 0 + s * (icWorldY - 0);
-      rollCenterHeightMm = rcWorldY * 1000;
-      rollCenter = project(0, rcWorldY);
+    const rcDenom = icWx - contactWorldX * icWw;
+    if (Math.abs(rcDenom) > 1e-12) {
+      const rcWorldY = (-contactWorldX * icWy) / rcDenom;
+      if (Number.isFinite(rcWorldY)) {
+        rollCenterHeightMm = rcWorldY * 1000;
+        rollCenter = project(0, rcWorldY);
+      }
     }
 
-    // Extension lines from chassis pivots (or ball joints if IC is outboard) toward IC
-    const upperStart = icPx.x < carTopAvg.x ? carTopAvg : tyreTop;
-    const lowerStart = icPx.x < carBottomAvg.x ? carBottomAvg : tyreBottom;
+    if (!isParallelArms) {
+      const icWorldX = icWx / icWw;
+      const icWorldY = icWy / icWw;
+      const icPx = project(icWorldX, icWorldY);
+      instantCenter = icPx;
 
-    if (instantCenterInView) {
-      upperExtensionLine = { x1: upperStart.x, y1: upperStart.y, x2: icPx.x, y2: icPx.y };
-      lowerExtensionLine = { x1: lowerStart.x, y1: lowerStart.y, x2: icPx.x, y2: icPx.y };
+      instantCenterInView =
+        icPx.x >= clipMinX && icPx.x <= clipMaxX && icPx.y >= clipMinY && icPx.y <= clipMaxY;
 
-      // Draw coral line spanning all 3 collinear points (C, IC, RC) clipped cleanly to viewport
-      if (rollCenter) {
-        const lineDirX = icPx.x - contactPatch.x;
-        const lineDirY = icPx.y - contactPatch.y;
-        const lineLen2 = lineDirX * lineDirX + lineDirY * lineDirY;
-        if (lineLen2 > 1e-6) {
-          const tC = 0;
-          const tIc = 1;
-          const tRc =
-            ((rollCenter.x - contactPatch.x) * lineDirX +
-              (rollCenter.y - contactPatch.y) * lineDirY) /
-            lineLen2;
-          const tMin = Math.min(tC, tIc, tRc);
-          const tMax = Math.max(tC, tIc, tRc);
-          const pA = { x: contactPatch.x + tMin * lineDirX, y: contactPatch.y + tMin * lineDirY };
-          const pB = { x: contactPatch.x + tMax * lineDirX, y: contactPatch.y + tMax * lineDirY };
-          const clipA = clipRayToBox(
+      // Extension lines from chassis pivots (or ball joints if IC is outboard) toward IC
+      const upperStart = icPx.x < carTopAvg.x ? carTopAvg : tyreTop;
+      const lowerStart = icPx.x < carBottomAvg.x ? carBottomAvg : tyreBottom;
+
+      if (instantCenterInView) {
+        upperExtensionLine = { x1: upperStart.x, y1: upperStart.y, x2: icPx.x, y2: icPx.y };
+        lowerExtensionLine = { x1: lowerStart.x, y1: lowerStart.y, x2: icPx.x, y2: icPx.y };
+
+        // Draw coral line spanning all 3 collinear points (C, IC, RC) clipped cleanly to viewport
+        if (rollCenter) {
+          const lineDirX = icPx.x - contactPatch.x;
+          const lineDirY = icPx.y - contactPatch.y;
+          const lineLen2 = lineDirX * lineDirX + lineDirY * lineDirY;
+          if (lineLen2 > 1e-6) {
+            const tC = 0;
+            const tIc = 1;
+            const tRc =
+              ((rollCenter.x - contactPatch.x) * lineDirX +
+                (rollCenter.y - contactPatch.y) * lineDirY) /
+              lineLen2;
+            const tMin = Math.min(tC, tIc, tRc);
+            const tMax = Math.max(tC, tIc, tRc);
+            const pA = { x: contactPatch.x + tMin * lineDirX, y: contactPatch.y + tMin * lineDirY };
+            const pB = { x: contactPatch.x + tMax * lineDirX, y: contactPatch.y + tMax * lineDirY };
+            const clipA = clipRayToBox(
+              contactPatch.x,
+              contactPatch.y,
+              pA.x,
+              pA.y,
+              clipMinX,
+              clipMaxX,
+              clipMinY,
+              clipMaxY,
+              true
+            );
+            const clipB = clipRayToBox(
+              contactPatch.x,
+              contactPatch.y,
+              pB.x,
+              pB.y,
+              clipMinX,
+              clipMaxX,
+              clipMinY,
+              clipMaxY,
+              true
+            );
+            contactToIcLine = {
+              x1: clipA.endX,
+              y1: clipA.endY,
+              x2: clipB.endX,
+              y2: clipB.endY,
+            };
+          }
+        } else {
+          contactToIcLine = { x1: contactPatch.x, y1: contactPatch.y, x2: icPx.x, y2: icPx.y };
+        }
+
+        const tyreBox: Rect2D = {
+          left: tyreLeftX - 4,
+          right: tyreRightX + 4,
+          top: tyreTopY - 20,
+          bottom: tyreBottomY + 4,
+        };
+        const centerlineLabelBox: Rect2D = {
+          left: centerlineX - 28,
+          right: centerlineX + 28,
+          top: 24,
+          bottom: 48,
+        };
+        instantCenterLabel = pickInstantCenterLabel(
+          icPx,
+          [chassisBounds, tyreBox, centerlineLabelBox],
+          viewWidth,
+          clipMinY,
+          groundY
+        );
+      } else {
+        const upClip = clipRayToBox(
+          upperStart.x,
+          upperStart.y,
+          icPx.x,
+          icPx.y,
+          clipMinX,
+          clipMaxX,
+          clipMinY,
+          clipMaxY,
+          false
+        );
+        const loClip = clipRayToBox(
+          lowerStart.x,
+          lowerStart.y,
+          icPx.x,
+          icPx.y,
+          clipMinX,
+          clipMaxX,
+          clipMinY,
+          clipMaxY,
+          false
+        );
+        upperExtensionLine = { x1: upperStart.x, y1: upperStart.y, x2: upClip.endX, y2: upClip.endY };
+        lowerExtensionLine = { x1: lowerStart.x, y1: lowerStart.y, x2: loClip.endX, y2: loClip.endY };
+
+        // Coral line spans both ways along the line (C, IC): from IC-side viewport edge through C to RC
+        const towardIc = clipRayToBox(
+          contactPatch.x,
+          contactPatch.y,
+          icPx.x,
+          icPx.y,
+          clipMinX,
+          clipMaxX,
+          clipMinY,
+          clipMaxY,
+          false
+        );
+        if (rollCenter) {
+          const towardRc = clipRayToBox(
             contactPatch.x,
             contactPatch.y,
-            pA.x,
-            pA.y,
+            rollCenter.x,
+            rollCenter.y,
             clipMinX,
             clipMaxX,
             clipMinY,
             clipMaxY,
             true
           );
-          const clipB = clipRayToBox(
-            contactPatch.x,
-            contactPatch.y,
-            pB.x,
-            pB.y,
-            clipMinX,
-            clipMaxX,
-            clipMinY,
-            clipMaxY,
-            true
-          );
+          // Check if RC and IC are on opposite sides of C; if same side, stop at the farther clipped point
+          const dot =
+            (icPx.x - contactPatch.x) * (rollCenter.x - contactPatch.x) +
+            (icPx.y - contactPatch.y) * (rollCenter.y - contactPatch.y);
+          if (dot < 0) {
+            contactToIcLine = {
+              x1: towardIc.endX,
+              y1: towardIc.endY,
+              x2: towardRc.endX,
+              y2: towardRc.endY,
+            };
+          } else {
+            contactToIcLine = {
+              x1: contactPatch.x,
+              y1: contactPatch.y,
+              x2: towardIc.endX,
+              y2: towardIc.endY,
+            };
+          }
+        } else {
           contactToIcLine = {
-            x1: clipA.endX,
-            y1: clipA.endY,
-            x2: clipB.endX,
-            y2: clipB.endY,
+            x1: contactPatch.x,
+            y1: contactPatch.y,
+            x2: towardIc.endX,
+            y2: towardIc.endY,
           };
         }
-      } else {
-        contactToIcLine = { x1: contactPatch.x, y1: contactPatch.y, x2: icPx.x, y2: icPx.y };
+
+        const side =
+          upClip.hitSide ??
+          loClip.hitSide ??
+          (Math.abs(icPx.x - centerlineX) >= Math.abs(icPx.y - groundY)
+            ? icPx.x < centerlineX
+              ? 'left'
+              : 'right'
+            : icPx.y < groundY
+              ? 'top'
+              : 'bottom');
+        instantCenterOffscreen = {
+          x: (upClip.endX + loClip.endX) / 2,
+          y: (upClip.endY + loClip.endY) / 2,
+          side,
+        };
       }
-
-      const tyreBox: Rect2D = {
-        left: tyreLeftX - 4,
-        right: tyreRightX + 4,
-        top: tyreTopY - 20,
-        bottom: tyreBottomY + 4,
-      };
-      const centerlineLabelBox: Rect2D = {
-        left: centerlineX - 28,
-        right: centerlineX + 28,
-        top: 24,
-        bottom: 48,
-      };
-      instantCenterLabel = pickInstantCenterLabel(
-        icPx,
-        [chassisBounds, tyreBox, centerlineLabelBox],
-        viewWidth,
-        clipMinY,
-        groundY
-      );
     } else {
-      const upClip = clipRayToBox(
-        upperStart.x,
-        upperStart.y,
-        icPx.x,
-        icPx.y,
+      // Visual parallel arms: draw amber dashed extension lines along the aligned mean arm direction
+      // so inverted arms (dot < 0, ~180 deg) never cancel out into a perpendicular vector.
+      const uPxDx = carTopAvg.x - tyreTop.x;
+      const uPxDy = carTopAvg.y - tyreTop.y;
+      let lPxDx = carBottomAvg.x - tyreBottom.x;
+      let lPxDy = carBottomAvg.y - tyreBottom.y;
+      const uPxLen = Math.hypot(uPxDx, uPxDy) || 1;
+      const lPxLen = Math.hypot(lPxDx, lPxDy) || 1;
+      if (uPxDx * lPxDx + uPxDy * lPxDy < 0) {
+        lPxDx = -lPxDx;
+        lPxDy = -lPxDy;
+      }
+      let dirPxX = uPxDx / uPxLen + lPxDx / lPxLen;
+      let dirPxY = uPxDy / uPxLen + lPxDy / lPxLen;
+      if (Math.hypot(dirPxX, dirPxY) < 1e-6) {
+        dirPxX = uPxDx;
+        dirPxY = uPxDy;
+      }
+      if (dirPxX > 1e-6) {
+        dirPxX = -dirPxX;
+        dirPxY = -dirPxY;
+      }
+      const upParStart = carTopAvg.x <= tyreTop.x ? carTopAvg : tyreTop;
+      const loParStart = carBottomAvg.x <= tyreBottom.x ? carBottomAvg : tyreBottom;
+      const upParClip = clipRayToBox(
+        upParStart.x,
+        upParStart.y,
+        upParStart.x + dirPxX,
+        upParStart.y + dirPxY,
         clipMinX,
         clipMaxX,
         clipMinY,
         clipMaxY,
         false
       );
-      const loClip = clipRayToBox(
-        lowerStart.x,
-        lowerStart.y,
-        icPx.x,
-        icPx.y,
+      const loParClip = clipRayToBox(
+        loParStart.x,
+        loParStart.y,
+        loParStart.x + dirPxX,
+        loParStart.y + dirPxY,
         clipMinX,
         clipMaxX,
         clipMinY,
         clipMaxY,
         false
       );
-      upperExtensionLine = { x1: upperStart.x, y1: upperStart.y, x2: upClip.endX, y2: upClip.endY };
-      lowerExtensionLine = { x1: lowerStart.x, y1: lowerStart.y, x2: loClip.endX, y2: loClip.endY };
+      upperExtensionLine = { x1: upParStart.x, y1: upParStart.y, x2: upParClip.endX, y2: upParClip.endY };
+      lowerExtensionLine = {
+        x1: loParStart.x,
+        y1: loParStart.y,
+        x2: loParClip.endX,
+        y2: loParClip.endY,
+      };
 
-      // Coral line spans both ways along the line (C, IC): from IC-side viewport edge through C to RC
-      const towardIc = clipRayToBox(
-        contactPatch.x,
-        contactPatch.y,
-        icPx.x,
-        icPx.y,
-        clipMinX,
-        clipMaxX,
-        clipMinY,
-        clipMaxY,
-        false
-      );
       if (rollCenter) {
-        const towardRc = clipRayToBox(
+        const fullLine = clipInfiniteLineToBox(
+          contactPatch.x,
+          contactPatch.y,
+          rollCenter.x - contactPatch.x,
+          rollCenter.y - contactPatch.y,
+          clipMinX,
+          clipMaxX,
+          clipMinY,
+          clipMaxY
+        );
+        const rcClip = clipRayToBox(
           contactPatch.x,
           contactPatch.y,
           rollCenter.x,
@@ -740,113 +953,10 @@ export function computeWishboneFrontViewGeometry(
           clipMaxY,
           true
         );
-        // Check if RC and IC are on opposite sides of C; if same side, stop at the farther clipped point
-        const dot =
-          (icPx.x - contactPatch.x) * (rollCenter.x - contactPatch.x) +
-          (icPx.y - contactPatch.y) * (rollCenter.y - contactPatch.y);
-        if (dot < 0) {
-          contactToIcLine = {
-            x1: towardIc.endX,
-            y1: towardIc.endY,
-            x2: towardRc.endX,
-            y2: towardRc.endY,
-          };
-        } else {
-          contactToIcLine = {
-            x1: contactPatch.x,
-            y1: contactPatch.y,
-            x2: towardIc.endX,
-            y2: towardIc.endY,
-          };
-        }
-      } else {
-        contactToIcLine = {
-          x1: contactPatch.x,
-          y1: contactPatch.y,
-          x2: towardIc.endX,
-          y2: towardIc.endY,
-        };
+        contactToIcLine = fullLine
+          ? { x1: contactPatch.x, y1: contactPatch.y, x2: rcClip.endX, y2: rcClip.endY }
+          : null;
       }
-
-      const side =
-        upClip.hitSide ??
-        loClip.hitSide ??
-        (Math.abs(icPx.x - centerlineX) >= Math.abs(icPx.y - groundY)
-          ? icPx.x < centerlineX
-            ? 'left'
-            : 'right'
-          : icPx.y < groundY
-            ? 'top'
-            : 'bottom');
-      instantCenterOffscreen = {
-        x: (upClip.endX + loClip.endX) / 2,
-        y: (upClip.endY + loClip.endY) / 2,
-        side,
-      };
-    }
-  } else {
-    // Parallel arms: draw amber dashed extension lines inboard so the parallelism is visually evident
-    const dirPxX = carTopAvg.x - tyreTop.x;
-    const dirPxY = carTopAvg.y - tyreTop.y;
-    const upParClip = clipRayToBox(
-      carTopAvg.x,
-      carTopAvg.y,
-      carTopAvg.x + dirPxX,
-      carTopAvg.y + dirPxY,
-      clipMinX,
-      clipMaxX,
-      clipMinY,
-      clipMaxY,
-      false
-    );
-    const loParClip = clipRayToBox(
-      carBottomAvg.x,
-      carBottomAvg.y,
-      carBottomAvg.x + dirPxX,
-      carBottomAvg.y + dirPxY,
-      clipMinX,
-      clipMaxX,
-      clipMinY,
-      clipMaxY,
-      false
-    );
-    upperExtensionLine = { x1: carTopAvg.x, y1: carTopAvg.y, x2: upParClip.endX, y2: upParClip.endY };
-    lowerExtensionLine = {
-      x1: carBottomAvg.x,
-      y1: carBottomAvg.y,
-      x2: loParClip.endX,
-      y2: loParClip.endY,
-    };
-
-    if (Math.abs(dx1) > 1e-6) {
-      const slope = dy1 / dx1;
-      const rcWorldY = 0 + slope * (0 - contactWorldX);
-      rollCenterHeightMm = rcWorldY * 1000;
-      rollCenter = project(0, rcWorldY);
-      const fullLine = clipInfiniteLineToBox(
-        contactPatch.x,
-        contactPatch.y,
-        rollCenter.x - contactPatch.x,
-        rollCenter.y - contactPatch.y,
-        clipMinX,
-        clipMaxX,
-        clipMinY,
-        clipMaxY
-      );
-      const rcClip = clipRayToBox(
-        contactPatch.x,
-        contactPatch.y,
-        rollCenter.x,
-        rollCenter.y,
-        clipMinX,
-        clipMaxX,
-        clipMinY,
-        clipMaxY,
-        true
-      );
-      contactToIcLine = fullLine
-        ? { x1: contactPatch.x, y1: contactPatch.y, x2: rcClip.endX, y2: rcClip.endY }
-        : null;
     }
   }
 
