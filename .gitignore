@@ -70,8 +70,9 @@ venv/
 .ruff_cache/
 *.egg-info/
 
-# AI assistant files
+# AI assistant files & local progress memo
 GEMINI.md
+docs/PROGRESS.md
 
 # Local vehicle archives & scratch data (prevent committing proprietary team data)
 *.zip
