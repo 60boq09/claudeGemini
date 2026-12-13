@@ -47,35 +47,61 @@ export function Banners({ onOpenImport }: BannersProps) {
         </div>
       )}
 
-      {/* Trial Preset InfoBar (FR-01-2) */}
-      {state.dataset.sourceKind === 'preset' && (
-        <div
-          data-testid="preset-trial-banner"
-          className="flex flex-col gap-3 rounded border border-[var(--win-accent)] bg-[var(--win-surface)] px-4 py-3 text-xs text-[var(--win-text)] sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-        >
-          <div className="min-w-0 flex-1 space-y-0.5 leading-relaxed">
-            <p className="flex items-center gap-2 font-bold text-[var(--win-accent)]">
+      {/* Trial Preset InfoBar (FR-01-2): full card on Tab 1 & Tab 5, compact bar on Tabs 2-4 */}
+      {state.dataset.sourceKind === 'preset' &&
+        (state.activeTab === 'body' || state.activeTab === 'review' ? (
+          <div
+            data-testid="preset-trial-banner"
+            className="flex flex-col gap-3 rounded border border-[var(--win-accent)] bg-[var(--win-surface)] px-4 py-3 text-xs text-[var(--win-text)] sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          >
+            <div className="min-w-0 flex-1 space-y-0.5 leading-relaxed">
+              <p className="flex items-center gap-2 font-bold text-[var(--win-accent)]">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--win-accent)] text-xs font-bold leading-none text-white"
+                >
+                  i
+                </span>
+                <span>試用サンプル車両を表示中</span>
+              </p>
+              <p className="pl-6 text-[var(--win-text-secondary)]">
+                3D モデル等は含まれないため、そのまま単独では AC で走行できません。実車を編集する場合はチームの <code>data</code> フォルダまたは <code>.zip</code> を読み込んでください。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="win-btn-primary shrink-0 self-start px-3.5 text-xs sm:self-center"
+            >
+              チーム車両データを読み込む
+            </button>
+          </div>
+        ) : (
+          <div
+            data-testid="preset-trial-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--win-accent)] bg-[var(--win-surface)] px-3.5 py-2 text-xs text-[var(--win-text)]"
+          >
+            <p className="flex items-center gap-2">
               <span
                 aria-hidden="true"
                 className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--win-accent)] text-xs font-bold leading-none text-white"
               >
                 i
               </span>
-              <span>試用サンプル車両を表示中</span>
+              <span className="font-bold text-[var(--win-accent)]">試用サンプル車両を表示中</span>
+              <span className="hidden text-[var(--win-text-secondary)] sm:inline">
+                （単独では AC 走行不可）
+              </span>
             </p>
-            <p className="pl-6 text-[var(--win-text-secondary)]">
-              3D モデル等は含まれないため、そのまま単独では AC で走行できません。実車を編集する場合はチームの <code>data</code> フォルダまたは <code>.zip</code> を読み込んでください。
-            </p>
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="win-btn-secondary shrink-0 px-2.5 text-xs text-[var(--win-accent)]"
+            >
+              チーム車両データを読み込む
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onOpenImport}
-            className="win-btn-primary shrink-0 self-start px-3.5 text-xs sm:self-center"
-          >
-            チーム車両データを読み込む
-          </button>
-        </div>
-      )}
+        ))}
 
       {/* Sibling data.acd Notice */}
       {state.dataset.hasSiblingDataAcd && (

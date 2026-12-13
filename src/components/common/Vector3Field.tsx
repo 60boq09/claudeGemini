@@ -116,8 +116,8 @@ export function Vector3Field({ def }: Vector3FieldProps) {
             : 'bg-[var(--win-surface)]'
       }`}
     >
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-2">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="text-sm text-[var(--win-text)]">{def.labelJa}</span>
             <HelpTooltip
@@ -127,15 +127,17 @@ export function Vector3Field({ def }: Vector3FieldProps) {
               metaCode={`${def.file} [${section}] ${def.key}`}
               metaNote={`（元の値: ${span.rawValue}）`}
             />
-            <code className="font-mono text-xs text-[var(--win-text-secondary)]">{def.key}</code>
+            <code className="break-all font-mono text-xs text-[var(--win-text-secondary)]">
+              {def.key}
+            </code>
             {isEdited && (
               <span className="text-xs font-bold text-[var(--win-accent)]">変更済</span>
             )}
           </div>
         </div>
 
-        <div className="flex items-end gap-2">
-          <div className="grid flex-1 grid-cols-3 gap-2 sm:flex-none">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="grid flex-1 grid-cols-3 gap-2 sm:max-w-[340px]">
             {([0, 1, 2] as const).map((idx) => {
               const axis = def.vectorAxes?.[idx] ?? {
                 labelJa: `軸 ${idx + 1}`,
@@ -184,7 +186,7 @@ export function Vector3Field({ def }: Vector3FieldProps) {
             })}
           </div>
 
-          <div className="flex w-[56px] shrink-0 justify-end pb-0.5">
+          <div className="flex min-w-[68px] shrink-0 justify-end pb-0.5">
             {isEdited && section && (
               <button
                 type="button"
@@ -193,7 +195,7 @@ export function Vector3Field({ def }: Vector3FieldProps) {
                 }
                 title="元ファイルの値に戻す"
                 aria-label={`${def.labelJa} を元に戻す`}
-                className="win-btn-subtle px-1.5 text-xs text-[var(--win-accent)]"
+                className="win-btn-subtle whitespace-nowrap px-2 text-xs text-[var(--win-accent)]"
               >
                 元に戻す
               </button>

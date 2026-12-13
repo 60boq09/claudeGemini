@@ -179,14 +179,14 @@ function buildCornerSuspDefs(axle: 'FRONT' | 'REAR'): ParamDef[] {
   const dwbCheck = makeDwbEnabledCheck(axle);
 
   const wbKeys: Array<[string, string, string]> = [
-    ['wb_car_tf', 'WBCAR_TOP_FRONT', '車体側 アッパー前側ピボット (WBCAR_TOP_FRONT)'],
-    ['wb_car_tr', 'WBCAR_TOP_REAR', '車体側 アッパー後側ピボット (WBCAR_TOP_REAR)'],
-    ['wb_car_bf', 'WBCAR_BOTTOM_FRONT', '車体側 ロア前側ピボット (WBCAR_BOTTOM_FRONT)'],
-    ['wb_car_br', 'WBCAR_BOTTOM_REAR', '車体側 ロア後側ピボット (WBCAR_BOTTOM_REAR)'],
-    ['wb_tyre_t', 'WBTYRE_TOP', 'アップライト側 アッパーボールジョイント (WBTYRE_TOP)'],
-    ['wb_tyre_b', 'WBTYRE_BOTTOM', 'アップライト側 ロアボールジョイント (WBTYRE_BOTTOM)'],
-    ['wb_car_st', 'WBCAR_STEER', '車体側 タイロッド／トーリンク内側 (WBCAR_STEER)'],
-    ['wb_tyre_st', 'WBTYRE_STEER', 'アップライト側 タイロッド／トーリンク外側 (WBTYRE_STEER)'],
+    ['wb_car_tf', 'WBCAR_TOP_FRONT', '車体側 アッパー前側ピボット'],
+    ['wb_car_tr', 'WBCAR_TOP_REAR', '車体側 アッパー後側ピボット'],
+    ['wb_car_bf', 'WBCAR_BOTTOM_FRONT', '車体側 ロア前側ピボット'],
+    ['wb_car_br', 'WBCAR_BOTTOM_REAR', '車体側 ロア後側ピボット'],
+    ['wb_tyre_t', 'WBTYRE_TOP', 'アップライト側 アッパーボールジョイント'],
+    ['wb_tyre_b', 'WBTYRE_BOTTOM', 'アップライト側 ロアボールジョイント'],
+    ['wb_car_st', 'WBCAR_STEER', '車体側 タイロッド／トーリンク内側'],
+    ['wb_tyre_st', 'WBTYRE_STEER', 'アップライト側 タイロッド／トーリンク外側'],
   ];
 
   return [
@@ -1387,10 +1387,11 @@ export const PARAM_DEFS: readonly ParamDef[] = [
     unitFile: 'kg',
     schemaDecimals: 1,
     sliderMin: 150,
-    sliderMax: 400,
+    sliderMax: 450,
     step: 1,
     hardMin: 0,
     hardMinExclusive: true,
+    hardMax: 5000,
     softMin: 150,
     softMax: 450,
     tooltipJa: '車両全体の基準質量です。コーナー固有振動数や慣性モーメント算出の基礎となります。',

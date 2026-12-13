@@ -299,11 +299,11 @@ export function ReviewExportTab() {
               ）
             </h4>
 
-            {state.zipLayout === 'with-data-folder' ? (
-              <ol className="mt-2 max-w-[72ch] list-decimal space-y-1.5 pl-5">
-                <li>
-                  元に戻せるよう、現在の <code>data</code> フォルダと <code>data.acd</code> を別場所へバックアップします。
-                </li>
+            <ol className="mt-2 max-w-[84ch] list-decimal space-y-1.5 pl-5">
+              <li>
+                元に戻せるよう、現在の <code>data</code> フォルダと <code>data.acd</code> を別場所へバックアップします。
+              </li>
+              {state.zipLayout === 'with-data-folder' ? (
                 <li>
                   ダウンロードした ZIP を展開し、中の <strong><code>data</code> フォルダ</strong> を{' '}
                   <code>assettocorsa\content\cars\&lt;車両名&gt;\</code> 直下へ上書きコピーします。
@@ -311,33 +311,26 @@ export function ReviewExportTab() {
                     Windows の「すべて展開」ではフォルダが 1 段多く作られるため、中にある <code>data</code> フォルダを取り出してください（<code>data\data\</code> の二重化に注意）。
                   </span>
                 </li>
-              </ol>
-            ) : (
-              <ol className="mt-2 max-w-[72ch] list-decimal space-y-1.5 pl-5">
-                <li>
-                  元に戻せるよう、現在の <code>data</code> フォルダと <code>data.acd</code> を別場所へバックアップします。
-                </li>
+              ) : (
                 <li>
                   ダウンロードした ZIP を展開し、中身の<strong>全ファイル</strong>を{' '}
                   <code>assettocorsa\content\cars\&lt;車両名&gt;\data\</code> 内へ上書きコピーします。
                 </li>
-              </ol>
-            )}
-
-            <div className="mt-3 max-w-[74ch] space-y-1 border-t border-[var(--win-border)] pt-2.5 text-[var(--win-text-secondary)]">
-              <p>
-                <strong className="text-[var(--win-text)]">1. data.acd の扱い：</strong>
+              )}
+              <li>
+                <strong><code>data.acd</code> の扱い：</strong>
                 <code>data.acd</code> が残っていると AC 本体は展開済み <code>data</code> を読み込みません。<code>data.acd.bak</code> へリネーム退避するか、Content Manager の「Pack Data」で再パックしてください。
-              </p>
-              <p>
-                <strong className="text-[var(--win-text)]">2. オンライン走行：</strong>
-                チェックサムが変わるため、サーバー側・参加者全員に同じファイルを反映してください。
-              </p>
-              <p>
-                <strong className="text-[var(--win-text)]">3. 反映確認：</strong>
-                AC 起動後、Showroom や Car Physics / Suspension アプリで数値変更を確認できます。
-              </p>
-            </div>
+              </li>
+              <li>
+                <strong>反映確認：</strong>
+                AC 起動後、Showroom や Car Physics / Suspension アプリで数値変更を確認します。
+              </li>
+            </ol>
+
+            <p className="mt-3 max-w-[84ch] border-t border-[var(--win-border)] pt-2.5 text-[var(--win-text-secondary)]">
+              <strong className="text-[var(--win-text)]">注意（オンライン走行）：</strong>
+              チェックサムが変わるため、サーバー側・参加者全員に同じファイルを反映してください。
+            </p>
           </div>
         </div>
       </section>

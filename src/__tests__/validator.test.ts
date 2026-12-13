@@ -260,4 +260,28 @@ describe('validator.ts', () => {
     expect(wbWarn).toBeDefined();
     expect(wbWarn?.messageJa).toContain('mm');
   });
+
+  it('blocks extreme TOTALMASS (> 5000 kg) while allowing non-FSAE passenger car mass with warning only', async () => {
+    const raw = createAnonymizedFsaeFiles();
+    const dataset = await buildDatasetFromMap(raw);
+    const docs = parseWorkspaceDocuments(dataset);
+
+    const resExtreme = validateWorkspace({
+      dataset,
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: { iniValues: { 'car.ini': { BASIC: { TOTALMASS: '9999' } } } },
+    });
+    expect(resExtreme.hasBlockingErrors).toBe(true);
+    expect(resExtreme.blockingErrors.some((e) => e.key === 'TOTALMASS')).toBe(true);
+
+    const resPassenger = validateWorkspace({
+      dataset,
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: { iniValues: { 'car.ini': { BASIC: { TOTALMASS: '1200' } } } },
+    });
+    expect(resPassenger.hasBlockingErrors).toBe(false);
+    expect(resPassenger.userWarnings.some((w) => w.key === 'TOTALMASS')).toBe(true);
+  });
 });

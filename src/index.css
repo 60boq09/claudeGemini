@@ -216,6 +216,14 @@ input[type='range'].win-slider {
   cursor: pointer;
 }
 
+input[type='range'].win-slider[data-slider-state='warn'] {
+  accent-color: var(--win-warn);
+}
+
+input[type='range'].win-slider[data-slider-state='error'] {
+  accent-color: var(--win-danger);
+}
+
 input[type='range'].win-slider:disabled {
   opacity: 0.45;
   cursor: not-allowed;

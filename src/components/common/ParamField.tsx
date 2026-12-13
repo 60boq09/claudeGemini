@@ -216,25 +216,53 @@ export function ParamField({
           ) : (
             <>
               <div className="flex items-center gap-2.5 sm:w-[216px] sm:justify-end">
-                {showSlider && (
-                  <input
-                    type="range"
-                    aria-label={`${labelJa} スライダー`}
-                    min={def.sliderMin}
-                    max={def.sliderMax}
-                    step={def.step ?? 1}
-                    value={
-                      sliderNum !== null
-                        ? Math.max(def.sliderMin!, Math.min(def.sliderMax!, sliderNum))
-                        : def.sliderMin
-                    }
-                    onChange={(e) => {
-                      setDraft(e.target.value);
-                      commitUiValue(e.target.value);
-                    }}
-                    className="win-slider w-24 sm:w-[108px]"
-                  />
-                )}
+                {showSlider && (() => {
+                  const isOutOfSliderRange =
+                    sliderNum !== null &&
+                    (sliderNum < def.sliderMin! || sliderNum > def.sliderMax!);
+                  const sliderState = isOutOfSliderRange
+                    ? hasError
+                      ? 'error'
+                      : 'warn'
+                    : undefined;
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="range"
+                        aria-label={`${labelJa} スライダー`}
+                        title={
+                          isOutOfSliderRange
+                            ? `スライダー範囲外（${def.sliderMin}〜${def.sliderMax}${def.unitUi ? ` ${def.unitUi}` : ''}）`
+                            : undefined
+                        }
+                        data-slider-out-of-range={isOutOfSliderRange ? 'true' : undefined}
+                        data-slider-state={sliderState}
+                        min={def.sliderMin}
+                        max={def.sliderMax}
+                        step={def.step ?? 1}
+                        value={
+                          sliderNum !== null
+                            ? Math.max(def.sliderMin!, Math.min(def.sliderMax!, sliderNum))
+                            : def.sliderMin
+                        }
+                        onChange={(e) => {
+                          setDraft(e.target.value);
+                          commitUiValue(e.target.value);
+                        }}
+                        className="win-slider w-24 sm:w-[108px]"
+                      />
+                      {isOutOfSliderRange && (
+                        <span
+                          className={`whitespace-nowrap text-[11px] font-bold ${
+                            hasError ? 'text-[var(--win-danger)]' : 'text-[var(--win-warn)]'
+                          }`}
+                        >
+                          範囲外
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
                 <input
                   id={inputId}
                   type="text"
@@ -296,7 +324,7 @@ export function ParamField({
           )}
 
           {/* Quiet text reset slot */}
-          <div className="flex w-[56px] shrink-0 justify-end">
+          <div className="flex min-w-[68px] shrink-0 justify-end">
             {isEdited && section && (
               <button
                 type="button"
@@ -306,7 +334,7 @@ export function ParamField({
                 }}
                 title="元ファイルの値に戻す"
                 aria-label={`${labelJa} を元に戻す`}
-                className="win-btn-subtle px-1.5 text-xs text-[var(--win-accent)]"
+                className="win-btn-subtle whitespace-nowrap px-2 text-xs text-[var(--win-accent)]"
               >
                 元に戻す
               </button>

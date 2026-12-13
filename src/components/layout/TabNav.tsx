@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { TabId } from '../../core/types';
 import {
   useWorkspaceDerived,
@@ -23,6 +24,26 @@ export function TabNav() {
   const dispatch = useWorkspaceDispatch();
 
   const errorCount = derived.validation.blockingErrors.length;
+  const tablistRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const tablist = tablistRef.current;
+    const activeEl = document.getElementById(`tab-${state.activeTab}`);
+    if (!tablist || !activeEl) return;
+    // Scroll ONLY horizontally inside tablist when it actually overflows (avoids vertical page jump on mobile)
+    if (tablist.scrollWidth <= tablist.clientWidth) return;
+    const targetLeft =
+      activeEl.offsetLeft - (tablist.clientWidth - activeEl.offsetWidth) / 2;
+    const clampedLeft = Math.max(
+      0,
+      Math.min(tablist.scrollWidth - tablist.clientWidth, targetLeft)
+    );
+    if (typeof tablist.scrollTo === 'function') {
+      tablist.scrollTo({ left: clampedLeft, behavior: 'smooth' });
+    } else {
+      tablist.scrollLeft = clampedLeft;
+    }
+  }, [state.activeTab]);
 
   const handleKeyDown = (idx: number, key: string) => {
     let nextIdx: number | null = null;
@@ -45,7 +66,11 @@ export function TabNav() {
   return (
     <aside className="shrink-0 border-b border-[var(--win-border)] bg-[var(--win-canvas)] md:w-56 md:border-b-0 md:border-r">
       <nav aria-label="設定カテゴリ" className="p-2.5 md:sticky md:top-[53px] md:py-5 md:px-3">
-        <div role="tablist" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+        <div
+          ref={tablistRef}
+          role="tablist"
+          className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible"
+        >
           {WORKFLOW_TABS.map((tab, idx) => {
             const active = state.activeTab === tab.id;
             const isReview = tab.id === 'review';
