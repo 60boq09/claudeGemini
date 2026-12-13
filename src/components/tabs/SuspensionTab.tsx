@@ -280,6 +280,7 @@ export function SuspensionTab() {
     const tt = readVec3(axle, 'WBTYRE_TOP');
     const tb = readVec3(axle, 'WBTYRE_BOTTOM');
     if (!ctf || !ctr || !cbf || !cbr || !tt || !tb) return null;
+    const tyreSec = axle === 'FRONT' ? tyreFSec : tyreRSec;
     return {
       carTopFront: ctf,
       carTopRear: ctr,
@@ -289,6 +290,28 @@ export function SuspensionTab() {
       tyreBottom: tb,
       carSteer: readVec3(axle, 'WBCAR_STEER') ?? undefined,
       tyreSteer: readVec3(axle, 'WBTYRE_STEER') ?? undefined,
+      trackM: readSusp(axle, 'TRACK'),
+      tyreRadiusM: readEffectiveIniNumber(
+        state.parsedInis,
+        state.filePatches.iniValues,
+        'tyres.ini',
+        tyreSec,
+        'RADIUS'
+      ),
+      tyreWidthM: readEffectiveIniNumber(
+        state.parsedInis,
+        state.filePatches.iniValues,
+        'tyres.ini',
+        tyreSec,
+        'WIDTH'
+      ),
+      rimRadiusM: readEffectiveIniNumber(
+        state.parsedInis,
+        state.filePatches.iniValues,
+        'tyres.ini',
+        tyreSec,
+        'RIM_RADIUS'
+      ),
     };
   };
 
