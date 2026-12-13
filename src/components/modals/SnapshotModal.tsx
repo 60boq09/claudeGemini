@@ -130,7 +130,7 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
               className="space-y-4 p-6 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[var(--win-text)]">
+                <h3 className="min-w-0 break-words text-sm font-bold text-[var(--win-text)] [overflow-wrap:anywhere]">
                   適用前の確認: {pendingEval.snapshot.name}
                 </h3>
                 {pendingEval.baseHashMatches ? (
@@ -145,7 +145,9 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
               </div>
 
               {pendingEval.snapshot.memo && (
-                <p className="text-[var(--win-text-secondary)]">メモ: {pendingEval.snapshot.memo}</p>
+                <p className="break-words text-[var(--win-text-secondary)] [overflow-wrap:anywhere]">
+                  メモ: {pendingEval.snapshot.memo}
+                </p>
               )}
 
               {pendingEval.requiresDoubleLossGuard && pendingEval.doubleLossWarningJa && (
@@ -354,16 +356,20 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
                         key={snap.id}
                         className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                       >
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-[var(--win-text)]">{snap.name}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-bold text-[var(--win-text)] [overflow-wrap:anywhere]">
+                            {snap.name}
+                          </p>
                           {snap.memo && (
-                            <p className="text-xs text-[var(--win-text-secondary)]">{snap.memo}</p>
+                            <p className="break-words text-xs text-[var(--win-text-secondary)] [overflow-wrap:anywhere]">
+                              {snap.memo}
+                            </p>
                           )}
                           <p className="text-xs tabular-nums text-[var(--win-text-secondary)]">
                             更新: {new Date(snap.updatedAt).toLocaleString('ja-JP')}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -419,7 +425,7 @@ export function SnapshotModal({ open, onClose }: SnapshotModalProps) {
         }}
         onCancel={() => setDeleteTarget(null)}
       >
-        <p>
+        <p className="break-words [overflow-wrap:anywhere]">
           スナップショット「<strong>{deleteTarget?.name}</strong>」を削除します。この操作は取り消せません。
         </p>
       </ConfirmModal>

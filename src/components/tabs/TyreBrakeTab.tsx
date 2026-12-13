@@ -264,7 +264,9 @@ export function TyreBrakeTab() {
           <ParamField
             def={PARAM_DEF_BY_ID.get('tyre.f_radius')!}
             extraHint={
-              frontRadiusM !== null ? `タイヤ外径: ${(frontRadiusM * 2000).toFixed(1)} mm` : undefined
+              frontRadiusM !== null && frontRadiusM > 0
+                ? `タイヤ外径: ${(frontRadiusM * 2000).toFixed(1)} mm`
+                : 'タイヤ外径: —'
             }
           />
           <ParamField def={PARAM_DEF_BY_ID.get('tyre.f_rate')!} />
@@ -287,7 +289,9 @@ export function TyreBrakeTab() {
           <ParamField
             def={PARAM_DEF_BY_ID.get('tyre.r_radius')!}
             extraHint={
-              rearRadiusM !== null ? `タイヤ外径: ${(rearRadiusM * 2000).toFixed(1)} mm` : undefined
+              rearRadiusM !== null && rearRadiusM > 0
+                ? `タイヤ外径: ${(rearRadiusM * 2000).toFixed(1)} mm`
+                : 'タイヤ外径: —'
             }
           />
           <ParamField def={PARAM_DEF_BY_ID.get('tyre.r_rate')!} />
@@ -310,9 +314,9 @@ export function TyreBrakeTab() {
           <ParamField
             def={PARAM_DEF_BY_ID.get('brk.front_share')!}
             extraHint={
-              frontShare !== null
+              frontShare !== null && frontShare >= 0 && frontShare <= 1
                 ? `リア側ブレーキ配分: ${((1 - frontShare) * 100).toFixed(1)}%`
-                : undefined
+                : 'リア側ブレーキ配分: —'
             }
           />
           <ParamField def={PARAM_DEF_BY_ID.get('brk.cockpit_adj')!} />

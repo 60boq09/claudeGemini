@@ -535,4 +535,75 @@ describe('uiAcceptance.test.tsx', () => {
       scrollSpy.mockRestore();
     }
   });
+
+  it('displays dynamic gear key (GEAR_2) in PowertrainTab & ReviewExportTab errors and keeps TabNav label/badge nowrap', async () => {
+    const preset = await createPresetDataset();
+    render(<App initialDataset={preset} persistenceOptions={makeIsolatedPersistOpts('gear-tabnav')} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /パワー・駆動系/ }));
+    const gear2Input = screen.getByLabelText('2 速ギア比') as HTMLInputElement;
+    fireEvent.change(gear2Input, { target: { value: '-2.5' } });
+    fireEvent.blur(gear2Input);
+
+    const gear2Field = gear2Input.closest('[data-param-id="dt.gear_n"]') as HTMLElement;
+    expect(gear2Field.textContent).toContain('2 速ギア比 (GEAR_2)');
+    expect(gear2Field.textContent).not.toContain('GEAR_1');
+
+    const reviewTab = screen.getByRole('tab', { name: /確認・書き出し/ });
+    const tabLabelSpan = within(reviewTab).getByText('5. 確認・書き出し');
+    const errBadgeSpan = within(reviewTab).getByText('エラー 1');
+    expect(tabLabelSpan.className).toContain('whitespace-nowrap');
+    expect(errBadgeSpan.className).toContain('whitespace-nowrap');
+
+    fireEvent.click(reviewTab);
+    expect(screen.getByRole('alert').textContent).toContain('2 速ギア比 (GEAR_2)');
+    expect(screen.getByRole('alert').textContent).not.toContain('GEAR_1');
+  });
+
+  it('shows "—" for out-of-range helper hints (tyre diameter, brake rear share, CG rear share) and wraps long snapshot text', async () => {
+    const preset = await createPresetDataset();
+    render(<App initialDataset={preset} persistenceOptions={makeIsolatedPersistOpts('hints-snap')} />);
+
+    // BodyTab: CG_LOCATION = -10 -> リア側配分: —
+    const cgInput = screen.getByLabelText('前後重量配分（フロント側 %）') as HTMLInputElement;
+    fireEvent.change(cgInput, { target: { value: '-10' } });
+    fireEvent.blur(cgInput);
+    const cgField = cgInput.closest('[data-param-id="susp.cg_location"]') as HTMLElement;
+    expect(cgField.textContent).toContain('リア側配分: —');
+    expect(cgField.textContent).not.toContain('110.0%');
+
+    // TyreBrakeTab: front radius = -100 -> タイヤ外径: —, brake front share = -100 / 150 -> リア側ブレーキ配分: —
+    fireEvent.click(screen.getByRole('tab', { name: /タイヤ・ブレーキ/ }));
+    const fRadiusInput = screen.getByLabelText('フロントタイヤ タイヤ半径（外径 = 2×半径）') as HTMLInputElement;
+    fireEvent.change(fRadiusInput, { target: { value: '-100' } });
+    fireEvent.blur(fRadiusInput);
+    const fRadiusField = fRadiusInput.closest('[data-param-id="tyre.f_radius"]') as HTMLElement;
+    expect(fRadiusField.textContent).toContain('タイヤ外径: —');
+    expect(fRadiusField.textContent).not.toContain('-200.0 mm');
+
+    const brkShareInput = screen.getByLabelText('ブレーキ前後配分（フロント側 %）') as HTMLInputElement;
+    fireEvent.change(brkShareInput, { target: { value: '-100' } });
+    fireEvent.blur(brkShareInput);
+    const brkShareField = brkShareInput.closest('[data-param-id="brk.front_share"]') as HTMLElement;
+    expect(brkShareField.textContent).toContain('リア側ブレーキ配分: —');
+    expect(brkShareField.textContent).not.toContain('200.0%');
+
+    fireEvent.change(brkShareInput, { target: { value: '150' } });
+    fireEvent.blur(brkShareInput);
+    expect(brkShareField.textContent).toContain('リア側ブレーキ配分: —');
+    expect(brkShareField.textContent).not.toContain('-50.0%');
+
+    // SnapshotModal: 100-char spaceless name & memo wrap with [overflow-wrap:anywhere]
+    const longName = 'A'.repeat(100);
+    const longMemo = 'B'.repeat(120);
+    fireEvent.click(screen.getByRole('button', { name: /スナップショット/ }));
+    fireEvent.change(screen.getByPlaceholderText(/スナップショット名/), { target: { value: longName } });
+    fireEvent.change(screen.getByPlaceholderText(/メモ（任意）/), { target: { value: longMemo } });
+    fireEvent.click(screen.getByRole('button', { name: 'スナップショットを保存' }));
+
+    const savedNameEl = await screen.findByText(longName);
+    const savedMemoEl = screen.getByText(longMemo);
+    expect(savedNameEl.className).toContain('[overflow-wrap:anywhere]');
+    expect(savedMemoEl.className).toContain('[overflow-wrap:anywhere]');
+  });
 });

@@ -152,7 +152,9 @@ export function BodyTab() {
           <ParamField
             def={PARAM_DEF_BY_ID.get('susp.cg_location')!}
             extraHint={
-              cgLocation !== null ? `リア側配分: ${((1 - cgLocation) * 100).toFixed(1)}%` : undefined
+              cgLocation !== null && cgLocation >= 0 && cgLocation <= 1
+                ? `リア側配分: ${((1 - cgLocation) * 100).toFixed(1)}%`
+                : 'リア側配分: —'
             }
           />
         </div>

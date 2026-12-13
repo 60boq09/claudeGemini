@@ -76,7 +76,7 @@ export function TabNav() {
   };
 
   return (
-    <aside className="shrink-0 border-b border-[var(--win-border)] bg-[var(--win-canvas)] md:w-56 md:border-b-0 md:border-r">
+    <aside className="shrink-0 border-b border-[var(--win-border)] bg-[var(--win-canvas)] md:w-60 md:border-b-0 md:border-r">
       <nav aria-label="設定カテゴリ" className="p-2.5 md:sticky md:top-[53px] md:py-5 md:px-3">
         <div
           ref={tablistRef}
@@ -111,23 +111,23 @@ export function TabNav() {
                     handleKeyDown(idx, e.key);
                   }
                 }}
-                className={`flex min-h-[38px] shrink-0 items-center justify-between gap-2 rounded px-3 py-2 text-left text-sm transition-colors md:w-full ${
+                className={`flex min-h-[38px] shrink-0 items-center justify-between gap-1.5 rounded px-2.5 py-2 text-left text-sm transition-colors md:w-full ${
                   active
                     ? 'border border-[var(--win-border)] bg-[var(--win-surface)] font-bold text-[var(--win-accent)]'
                     : 'border border-transparent text-[var(--win-text)] hover:bg-[var(--win-nav-hover)]'
                 }`}
               >
-                <span>
+                <span className="whitespace-nowrap">
                   {tab.step}. {tab.labelJa}
                 </span>
 
                 {isReview && errorCount > 0 && (
-                  <span className="text-xs font-bold tabular-nums text-[var(--win-danger)]">
+                  <span className="shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-[var(--win-danger)]">
                     エラー {errorCount}
                   </span>
                 )}
                 {isReview && errorCount === 0 && derived.changeCount > 0 && (
-                  <span className="text-xs font-bold tabular-nums text-[var(--win-accent)]">
+                  <span className="shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-[var(--win-accent)]">
                     {derived.changeCount} 件
                   </span>
                 )}
