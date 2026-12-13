@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { App } from '../App';
@@ -312,10 +312,11 @@ describe('uiAcceptance.test.tsx', () => {
     const jumpBtn = screen.getByRole('button', { name: '該当項目へ移動' });
     fireEvent.click(jumpBtn);
 
-    // Wait for requestAnimationFrame focus inside handleJumpToIssue
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    // Wait for deferred focus inside handleJumpToIssue (window.setTimeout(..., 40))
     const focusedGearR = screen.getByLabelText('リバースギア比 (GEAR_R)') as HTMLInputElement;
-    expect(document.activeElement).toBe(focusedGearR);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(focusedGearR);
+    });
     expect(screen.queryByRole('tooltip')).toBeNull();
 
     // Snapshot with 0 applicable items must disable confirm-apply-snapshot-button
