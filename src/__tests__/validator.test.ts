@@ -284,4 +284,43 @@ describe('validator.ts', () => {
     expect(resPassenger.hasBlockingErrors).toBe(false);
     expect(resPassenger.userWarnings.some((w) => w.key === 'TOTALMASS')).toBe(true);
   });
+
+  it('uses actual gear key and ordinal label (GEAR_2, GEAR_3) in error/warning messages instead of hardcoded GEAR_1', async () => {
+    const raw = createAnonymizedFsaeFiles();
+    const dataset = await buildDatasetFromMap(raw);
+    const docs = parseWorkspaceDocuments(dataset);
+
+    const res = validateWorkspace({
+      dataset,
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: {
+        iniValues: {
+          'drivetrain.ini': {
+            GEARS: {
+              GEAR_2: '-2.5',
+              GEAR_3: '0',
+              GEAR_4: '0.2',
+            },
+          },
+        },
+      },
+    });
+
+    const gear2Err = res.blockingErrors.find((e) => e.key === 'GEAR_2');
+    const gear3Err = res.blockingErrors.find((e) => e.key === 'GEAR_3');
+    const gear4Warn = res.userWarnings.find((w) => w.key === 'GEAR_4');
+
+    expect(gear2Err).toBeDefined();
+    expect(gear2Err?.messageJa).toContain('2 速ギア比 (GEAR_2)');
+    expect(gear2Err?.messageJa).not.toContain('GEAR_1');
+
+    expect(gear3Err).toBeDefined();
+    expect(gear3Err?.messageJa).toContain('3 速ギア比 (GEAR_3)');
+    expect(gear3Err?.messageJa).not.toContain('GEAR_1');
+
+    expect(gear4Warn).toBeDefined();
+    expect(gear4Warn?.messageJa).toContain('4 速ギア比 (GEAR_4)');
+    expect(gear4Warn?.messageJa).not.toContain('GEAR_1');
+  });
 });

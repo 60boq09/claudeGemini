@@ -37,33 +37,46 @@ function formatUiValueWithUnit(def: ParamDef, fileVal: number): string {
   return def.unitUi ? `${uiStr} ${def.unitUi}` : uiStr;
 }
 
-export function checkHardRange(def: ParamDef, val: number): string | null {
+export function resolveParamDisplayLabel(def: ParamDef, keyOverride?: string): string {
+  const actualKey = keyOverride ?? def.key;
+  if (def.id === 'dt.gear_n') {
+    const m = /^GEAR_([1-9]\d*)$/.exec(actualKey);
+    if (m) return `${m[1]} 速ギア比`;
+  }
+  return def.labelJa;
+}
+
+export function checkHardRange(def: ParamDef, val: number, keyOverride?: string): string | null {
+  const actualKey = keyOverride ?? def.key;
+  const labelJa = resolveParamDisplayLabel(def, actualKey);
   if (def.hardMin !== undefined) {
     if (def.hardMinExclusive ? val <= def.hardMin : val < def.hardMin) {
       const op = def.hardMinExclusive ? 'より大きい' : '以上の';
-      return `${def.labelJa} (${def.key}) は ${formatUiValueWithUnit(def, def.hardMin)}${op}値である必要があります（現在: ${formatUiValueWithUnit(def, val)}）。`;
+      return `${labelJa} (${actualKey}) は ${formatUiValueWithUnit(def, def.hardMin)}${op}値である必要があります（現在: ${formatUiValueWithUnit(def, val)}）。`;
     }
   }
   if (def.hardMax !== undefined) {
     if (def.hardMaxExclusive ? val >= def.hardMax : val > def.hardMax) {
       const op = def.hardMaxExclusive ? '未満の' : '以下の';
-      return `${def.labelJa} (${def.key}) は ${formatUiValueWithUnit(def, def.hardMax)}${op}値である必要があります（現在: ${formatUiValueWithUnit(def, val)}）。`;
+      return `${labelJa} (${actualKey}) は ${formatUiValueWithUnit(def, def.hardMax)}${op}値である必要があります（現在: ${formatUiValueWithUnit(def, val)}）。`;
     }
   }
   return null;
 }
 
-function checkSoftRange(def: ParamDef, val: number): string | null {
+function checkSoftRange(def: ParamDef, val: number, keyOverride?: string): string | null {
+  const actualKey = keyOverride ?? def.key;
+  const labelJa = resolveParamDisplayLabel(def, actualKey);
   const unitSuffix = def.unitUi ? ` ${def.unitUi}` : '';
   if (def.softMin !== undefined && val < def.softMin) {
     const minStr = formatFileNumberForUi(def, def.softMin);
     const maxStr = def.softMax !== undefined ? formatFileNumberForUi(def, def.softMax) : '∞';
-    return `${def.labelJa} (${def.key}) が FSAE 車両の一般的な範囲（${minStr}〜${maxStr}${unitSuffix}）を下回っています（現在: ${formatUiValueWithUnit(def, val)}）。`;
+    return `${labelJa} (${actualKey}) が FSAE 車両の一般的な範囲（${minStr}〜${maxStr}${unitSuffix}）を下回っています（現在: ${formatUiValueWithUnit(def, val)}）。`;
   }
   if (def.softMax !== undefined && val > def.softMax) {
     const minStr = def.softMin !== undefined ? formatFileNumberForUi(def, def.softMin) : '-∞';
     const maxStr = formatFileNumberForUi(def, def.softMax);
-    return `${def.labelJa} (${def.key}) が FSAE 車両の一般的な範囲（${minStr}〜${maxStr}${unitSuffix}）を上回っています（現在: ${formatUiValueWithUnit(def, val)}）。`;
+    return `${labelJa} (${actualKey}) が FSAE 車両の一般的な範囲（${minStr}〜${maxStr}${unitSuffix}）を上回っています（現在: ${formatUiValueWithUnit(def, val)}）。`;
   }
   return null;
 }
@@ -322,7 +335,7 @@ export function validateWorkspace(params: {
           });
           continue;
         }
-        const hardErr = checkHardRange(def, num);
+        const hardErr = checkHardRange(def, num, key);
         if (hardErr) {
           push({
             severity: partEdited ? 'error' : 'warning',
@@ -333,7 +346,7 @@ export function validateWorkspace(params: {
             messageJa: `${def.labelJa} ${axisLabel}: ${hardErr}`,
           });
         } else {
-          const softWarn = checkSoftRange(def, num);
+          const softWarn = checkSoftRange(def, num, key);
           if (softWarn) {
             push({
               severity: 'warning',
@@ -350,6 +363,7 @@ export function validateWorkspace(params: {
     }
 
     // Scalar kinds
+    const labelJa = resolveParamDisplayLabel(def, key);
     const effectiveRaw = typeof patch === 'string' ? patch : span.rawValue;
 
     if (hasForbiddenIniValueChars(effectiveRaw)) {
@@ -359,7 +373,7 @@ export function validateWorkspace(params: {
         file: def.file,
         section,
         key,
-        messageJa: `${def.labelJa} (${key}) に禁止文字（; // [ ] 改行）が含まれています。`,
+        messageJa: `${labelJa} (${key}) に禁止文字（; // [ ] 改行）が含まれています。`,
       });
       return;
     }
@@ -371,7 +385,7 @@ export function validateWorkspace(params: {
         file: def.file,
         section,
         key,
-        messageJa: `${def.file} は Shift-JIS (CP932) のため、${def.labelJa} に日本語などの非 ASCII 文字は入力できません。`,
+        messageJa: `${def.file} は Shift-JIS (CP932) のため、${labelJa} に日本語などの非 ASCII 文字は入力できません。`,
       });
       return;
     }
@@ -388,7 +402,7 @@ export function validateWorkspace(params: {
         file: def.file,
         section,
         key,
-        messageJa: `${def.file} は元々 ASCII 文字のみのファイルです。${def.labelJa} に非 ASCII 文字を入力すると環境により文字化けする可能性があります。`,
+        messageJa: `${def.file} は元々 ASCII 文字のみのファイルです。${labelJa} に非 ASCII 文字を入力すると環境により文字化けする可能性があります。`,
       });
     }
 
@@ -399,7 +413,7 @@ export function validateWorkspace(params: {
         file: def.file,
         section,
         key,
-        messageJa: `${def.labelJa} (${key}) の先頭・末尾の空白は INI パース仕様により保持されないため削除してください。`,
+        messageJa: `${labelJa} (${key}) の先頭・末尾の空白は INI パース仕様により保持されないため削除してください。`,
       });
       return;
     }
@@ -412,7 +426,7 @@ export function validateWorkspace(params: {
           file: def.file,
           section,
           key,
-          messageJa: `${def.labelJa} (${key}) にカンマ (,) が含まれています。AC 標準パーサで区切り文字として誤解釈される恐れがあります。`,
+          messageJa: `${labelJa} (${key}) にカンマ (,) が含まれています。AC 標準パーサで区切り文字として誤解釈される恐れがあります。`,
         });
       }
       return;
@@ -427,7 +441,7 @@ export function validateWorkspace(params: {
           file: def.file,
           section,
           key,
-          messageJa: `${def.labelJa} (${key}) は 0 または 1 である必要があります（現在: "${effectiveRaw}"）。`,
+          messageJa: `${labelJa} (${key}) は 0 または 1 である必要があります（現在: "${effectiveRaw}"）。`,
         });
       }
       return;
@@ -442,7 +456,7 @@ export function validateWorkspace(params: {
           file: def.file,
           section,
           key,
-          messageJa: `${def.labelJa} (${key}) の値 "${effectiveRaw}" は対応選択肢に含まれていません。`,
+          messageJa: `${labelJa} (${key}) の値 "${effectiveRaw}" は対応選択肢に含まれていません。`,
         });
       }
       return;
@@ -479,12 +493,12 @@ export function validateWorkspace(params: {
         file: def.file,
         section,
         key,
-        messageJa: `${def.labelJa} (${key}) の値 "${effectiveRaw}" は有効な数値ではありません。`,
+        messageJa: `${labelJa} (${key}) の値 "${effectiveRaw}" は有効な数値ではありません。`,
       });
       return;
     }
 
-    const hardErr = checkHardRange(def, num);
+    const hardErr = checkHardRange(def, num, key);
     if (hardErr) {
       push({
         severity: isEdited ? 'error' : 'warning',
@@ -495,7 +509,7 @@ export function validateWorkspace(params: {
         messageJa: hardErr,
       });
     } else {
-      const softWarn = checkSoftRange(def, num);
+      const softWarn = checkSoftRange(def, num, key);
       if (softWarn) {
         push({
           severity: 'warning',

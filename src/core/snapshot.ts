@@ -11,7 +11,7 @@ import {
   MAX_ABS_NUMERIC_VALUE,
   matchParamDefForTarget,
 } from './schema';
-import { checkHardRange } from './validator';
+import { checkHardRange, resolveParamDisplayLabel } from './validator';
 import type {
   CarDataset,
   FilePatches,
@@ -576,13 +576,15 @@ export function parseAndEvaluateSnapshotJson(
           continue;
         }
 
+        const displayLabel = resolveParamDisplayLabel(def, key);
+
         // Consistency check: GEAR_k > count
         if (file === 'drivetrain.ini' && section === 'GEARS') {
           const gm = /^GEAR_([1-9]\d*)$/.exec(key);
           if (gm && effectiveGearCount !== null && Number(gm[1]) > effectiveGearCount) {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: `ギア段数 COUNT (${effectiveGearCount}) を超える矛盾パッチのため適用不可です。`,
             });
             continue;
@@ -593,7 +595,7 @@ export function parseAndEvaluateSnapshotJson(
         if (!doc || doc.decoded.encoding === 'unsupported') {
           inapplicableItems.push({
             target: targetLabel,
-            descriptionJa: `${def.labelJa} (${key})`,
+            descriptionJa: `${displayLabel} (${key})`,
             reasonJa: `現在のベース車両に ${file} が存在しないか未対応文字コードのため適用不可です。`,
           });
           continue;
@@ -603,7 +605,7 @@ export function parseAndEvaluateSnapshotJson(
         if (!span) {
           inapplicableItems.push({
             target: targetLabel,
-            descriptionJa: `${def.labelJa} (${key})`,
+            descriptionJa: `${displayLabel} (${key})`,
             reasonJa: '現在のベース車両に該当セクション／キーが存在しないため適用不可です（非追記方針）。',
           });
           continue;
@@ -616,7 +618,7 @@ export function parseAndEvaluateSnapshotJson(
           if (typeof typedPatch === 'string' || !span.vectorParts) {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: '3 成分ベクトルとして形式が一致しないため適用不可です。',
             });
             continue;
@@ -642,7 +644,7 @@ export function parseAndEvaluateSnapshotJson(
               partErr = `成分値 "${p}" が有効な数値ではありません。`;
               break;
             }
-            const rangeErr = checkHardRange(def, num);
+            const rangeErr = checkHardRange(def, num, key);
             if (rangeErr) {
               partErr = rangeErr;
               break;
@@ -651,7 +653,7 @@ export function parseAndEvaluateSnapshotJson(
             const digits = Math.max(countSignificantDecimals(origPartRaw), def.schemaDecimals);
             const formatted = formatDecimal(num, digits);
             // R-b: Re-verify hard range on the rounded numeric value
-            const roundedRangeErr = checkHardRange(def, Number(formatted));
+            const roundedRangeErr = checkHardRange(def, Number(formatted), key);
             if (roundedRangeErr) {
               partErr = `${roundedRangeErr}（丸め後: ${formatted}）`;
               break;
@@ -669,7 +671,7 @@ export function parseAndEvaluateSnapshotJson(
           if (!hasAnyInputPart) {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: '更新対象の成分が指定されていない空の vector3 パッチです。',
             });
             continue;
@@ -677,7 +679,7 @@ export function parseAndEvaluateSnapshotJson(
           if (partErr) {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: partErr,
             });
             continue;
@@ -691,7 +693,7 @@ export function parseAndEvaluateSnapshotJson(
           if (typeof typedPatch !== 'string') {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: 'スカラー項目に vector3 形式が指定されているため適用不可です。',
             });
             continue;
@@ -699,7 +701,7 @@ export function parseAndEvaluateSnapshotJson(
           if (hasForbiddenIniValueChars(typedPatch)) {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: '禁止文字（; // [ ] 改行）が含まれているため適用不可です。',
             });
             continue;
@@ -707,7 +709,7 @@ export function parseAndEvaluateSnapshotJson(
           if (doc.decoded.encoding === 'shift_jis' && hasNonAscii(typedPatch)) {
             inapplicableItems.push({
               target: targetLabel,
-              descriptionJa: `${def.labelJa} (${key})`,
+              descriptionJa: `${displayLabel} (${key})`,
               reasonJa: 'Shift-JIS ファイルに非 ASCII 文字は適用できません。',
             });
             continue;
@@ -717,16 +719,16 @@ export function parseAndEvaluateSnapshotJson(
             if (num === null || Math.abs(num) >= MAX_ABS_NUMERIC_VALUE) {
               inapplicableItems.push({
                 target: targetLabel,
-                descriptionJa: `${def.labelJa} (${key})`,
+                descriptionJa: `${displayLabel} (${key})`,
                 reasonJa: `値 "${typedPatch}" が有効な数値ではありません。`,
               });
               continue;
             }
-            const rangeErr = checkHardRange(def, num);
+            const rangeErr = checkHardRange(def, num, key);
             if (rangeErr) {
               inapplicableItems.push({
                 target: targetLabel,
-                descriptionJa: `${def.labelJa} (${key})`,
+                descriptionJa: `${displayLabel} (${key})`,
                 reasonJa: rangeErr,
               });
               continue;
@@ -736,7 +738,7 @@ export function parseAndEvaluateSnapshotJson(
             if (strictInt && !Number.isInteger(num)) {
               inapplicableItems.push({
                 target: targetLabel,
-                descriptionJa: `${def.labelJa} (${key})`,
+                descriptionJa: `${displayLabel} (${key})`,
                 reasonJa: `整数項目に小数 (${typedPatch}) が指定されているため適用不可です。`,
               });
               continue;
@@ -746,11 +748,11 @@ export function parseAndEvaluateSnapshotJson(
               : Math.max(countSignificantDecimals(span.rawValue), def.schemaDecimals);
             const formatted = formatDecimal(num, digits);
             // R-b: Re-verify hard range after rounding
-            const roundedRangeErr = checkHardRange(def, Number(formatted));
+            const roundedRangeErr = checkHardRange(def, Number(formatted), key);
             if (roundedRangeErr) {
               inapplicableItems.push({
                 target: targetLabel,
-                descriptionJa: `${def.labelJa} (${key})`,
+                descriptionJa: `${displayLabel} (${key})`,
                 reasonJa: `${roundedRangeErr}（丸め後: ${formatted}）`,
               });
               continue;
@@ -768,7 +770,7 @@ export function parseAndEvaluateSnapshotJson(
             if (tr !== '0' && tr !== '1') {
               inapplicableItems.push({
                 target: targetLabel,
-                descriptionJa: `${def.labelJa} (${key})`,
+                descriptionJa: `${displayLabel} (${key})`,
                 reasonJa: `真偽値項目に 0/1 以外の値 "${typedPatch}" が指定されています。`,
               });
               continue;
@@ -783,7 +785,7 @@ export function parseAndEvaluateSnapshotJson(
             if (def.enumOptions && !def.enumOptions.some((o) => o.value === tr)) {
               inapplicableItems.push({
                 target: targetLabel,
-                descriptionJa: `${def.labelJa} (${key})`,
+                descriptionJa: `${displayLabel} (${key})`,
                 reasonJa: `未対応の選択肢 "${typedPatch}" が指定されています。`,
               });
               continue;
@@ -816,8 +818,8 @@ export function parseAndEvaluateSnapshotJson(
           target: targetLabel,
           descriptionJa:
             typeof normalizedPatch === 'string'
-              ? `${def.labelJa} (${key}): ${span.rawValue} → ${normalizedPatch}`
-              : `${def.labelJa} (${key}) ベクトル更新`,
+              ? `${displayLabel} (${key}): ${span.rawValue} → ${normalizedPatch}`
+              : `${displayLabel} (${key}) ベクトル更新`,
         });
       }
     }
