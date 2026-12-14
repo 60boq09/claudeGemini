@@ -1,5 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
+import { MAX_FORWARD_GEARS } from '../core/iniPatcher';
 import { createPresetDataset } from '../core/preset';
 import {
   PERSIST_MODE_STORAGE_KEY,
@@ -7,6 +8,7 @@ import {
   loadPersistedState,
   openEditorDb,
   putStoredSnapshot,
+  sanitizeRestoredFilePatches,
   saveAutosaveCas,
   saveBaseAndAutosaveAtomic,
 } from '../storage/idb';
@@ -118,5 +120,49 @@ describe('idb.dom.test.ts', () => {
     db.close();
     const del = await deleteEditorDb({ idbFactory });
     expect(del.deleted).toBe(true);
+  });
+
+  it('sanitizes restored filePatches, safely drops corrupted base records, and falls back on legacy DB without currentMeta', async () => {
+    const poisoned = JSON.parse(
+      `{"iniValues":{"__proto__":{"A":{"B":"1"}},"car.ini":{"BASIC":{"TOTALMASS":"260","BAD":{"not":"vector3"}}}},"gearsOverride":{"count":${MAX_FORWARD_GEARS + 5},"addedGears":{"99":"2.0"}},"lutEdit":{"fileName":"power.lut","mode":"reconstruct","reconstructedRows":[{"x":"1000","y":123}]}}`
+    );
+    const clean = sanitizeRestoredFilePatches(poisoned);
+    expect(clean.iniValues['car.ini']?.BASIC?.TOTALMASS).toBe('260');
+    expect(clean.iniValues['car.ini']?.BASIC?.BAD).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(clean.iniValues, '__proto__')).toBe(false);
+    expect(clean.gearsOverride).toBeUndefined();
+    expect(clean.lutEdit).toBeUndefined();
+
+    // Corrupted currentBase returns dataset: null without throwing
+    const idbFactory = new IDBFactory();
+    const storage = createMemoryStorage();
+    storage.setItem(PERSIST_MODE_STORAGE_KEY, 'on');
+    const { db } = await openEditorDb({ idbFactory, storage, allowCreate: true });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['meta'], 'readwrite');
+      tx.objectStore('meta').put({ key: 'currentBase', revision: 1, baseHash: 999 });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    const corruptedLoaded = await loadPersistedState(db);
+    expect(corruptedLoaded.dataset).toBeNull();
+
+    // Legacy DB (currentBase + currentAutosave WITHOUT currentMeta) still honors CAS
+    const preset = await createPresetDataset();
+    const seeded = await saveBaseAndAutosaveAtomic(db, preset, { iniValues: {} }, null);
+    expect(seeded.ok).toBe(true);
+    if (!seeded.ok) return;
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['meta'], 'readwrite');
+      tx.objectStore('meta').delete('currentMeta');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    const legacyStale = await saveAutosaveCas(db, preset.baseHash, { iniValues: {} }, seeded.revision - 1);
+    expect(legacyStale.ok).toBe(false);
+    const legacyOk = await saveAutosaveCas(db, preset.baseHash, { iniValues: {} }, seeded.revision);
+    expect(legacyOk.ok).toBe(true);
+
+    db.close();
   });
 });

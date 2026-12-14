@@ -1,7 +1,12 @@
+import { MAX_FORWARD_GEARS } from '../core/iniPatcher';
 import type {
   CarDataset,
   DatasetFileEntry,
   FilePatches,
+  IniFieldPatch,
+  LutEditPatch,
+  LutPointRaw,
+  LutRowEdit,
   StoredSnapshot,
   ValidationIssue,
 } from '../core/types';
@@ -12,6 +17,14 @@ export const PERSIST_MODE_STORAGE_KEY = 'fsae_ac_persist_mode';
 
 const STORE_META = 'meta';
 const STORE_SNAPSHOTS = 'snapshots';
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export interface StoredMetaRecord {
+  key: 'currentMeta';
+  revision: number;
+  baseHash: string;
+  updatedAt: string;
+}
 
 export interface StoredBaseRecord {
   key: 'currentBase';
@@ -223,24 +236,248 @@ function serializeDatasetToRecord(
   };
 }
 
-export function deserializeBaseRecord(rec: StoredBaseRecord): CarDataset {
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function toUint8ArraySafe(raw: unknown): Uint8Array | null {
+  if (raw instanceof Uint8Array) return raw;
+  if (raw instanceof ArrayBuffer) return new Uint8Array(raw);
+  if (ArrayBuffer.isView(raw)) {
+    return new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+  }
+  return null;
+}
+
+export function sanitizeRestoredFilePatches(raw: unknown): FilePatches {
+  const empty: FilePatches = { iniValues: Object.create(null) };
+  if (!isPlainRecord(raw) || !isPlainRecord(raw.iniValues)) {
+    return empty;
+  }
+
+  const iniValues: FilePatches['iniValues'] = Object.create(null);
+  for (const file of Object.keys(raw.iniValues)) {
+    if (!Object.hasOwn(raw.iniValues, file) || DANGEROUS_KEYS.has(file)) continue;
+    const rawSecMap = raw.iniValues[file];
+    if (!isPlainRecord(rawSecMap)) continue;
+    const secMap: Record<string, Record<string, IniFieldPatch>> = Object.create(null);
+    let hasSec = false;
+    for (const sec of Object.keys(rawSecMap)) {
+      if (!Object.hasOwn(rawSecMap, sec) || DANGEROUS_KEYS.has(sec)) continue;
+      const rawKeyMap = rawSecMap[sec];
+      if (!isPlainRecord(rawKeyMap)) continue;
+      const keyMap: Record<string, IniFieldPatch> = Object.create(null);
+      let hasKey = false;
+      for (const key of Object.keys(rawKeyMap)) {
+        if (!Object.hasOwn(rawKeyMap, key) || DANGEROUS_KEYS.has(key)) continue;
+        const val = rawKeyMap[key];
+        if (typeof val === 'string') {
+          keyMap[key] = val;
+          hasKey = true;
+        } else if (
+          isPlainRecord(val) &&
+          val.kind === 'vector3' &&
+          Array.isArray(val.parts) &&
+          val.parts.length === 3 &&
+          val.parts.every((p) => p === null || typeof p === 'string')
+        ) {
+          keyMap[key] = {
+            kind: 'vector3',
+            parts: [val.parts[0], val.parts[1], val.parts[2]],
+          };
+          hasKey = true;
+        }
+      }
+      if (hasKey) {
+        secMap[sec] = keyMap;
+        hasSec = true;
+      }
+    }
+    if (hasSec) {
+      iniValues[file] = secMap;
+    }
+  }
+
+  const out: FilePatches = { iniValues };
+
+  if (
+    isPlainRecord(raw.gearsOverride) &&
+    typeof raw.gearsOverride.count === 'number' &&
+    Number.isInteger(raw.gearsOverride.count) &&
+    raw.gearsOverride.count >= 1 &&
+    raw.gearsOverride.count <= MAX_FORWARD_GEARS &&
+    isPlainRecord(raw.gearsOverride.addedGears)
+  ) {
+    const addedGears: Record<number, string> = Object.create(null);
+    for (const k of Object.keys(raw.gearsOverride.addedGears)) {
+      if (!Object.hasOwn(raw.gearsOverride.addedGears, k) || !/^[1-9]\d*$/.test(k)) continue;
+      const idx = Number(k);
+      if (idx < 1 || idx > MAX_FORWARD_GEARS) continue;
+      const val = raw.gearsOverride.addedGears[k];
+      if (typeof val === 'string') {
+        addedGears[idx] = val;
+      }
+    }
+    out.gearsOverride = {
+      count: raw.gearsOverride.count,
+      addedGears,
+    };
+  }
+
+  if (
+    isPlainRecord(raw.lutEdit) &&
+    typeof raw.lutEdit.fileName === 'string' &&
+    raw.lutEdit.fileName.length > 0 &&
+    (raw.lutEdit.mode === 'row-patch' || raw.lutEdit.mode === 'reconstruct')
+  ) {
+    const lossRaw = raw.lutEdit.drivetrainLossPct;
+    const lossPct =
+      lossRaw === undefined || lossRaw === null
+        ? null
+        : typeof lossRaw === 'number' && Number.isFinite(lossRaw)
+          ? lossRaw
+          : null;
+    const le: LutEditPatch = {
+      fileName: raw.lutEdit.fileName,
+      mode: raw.lutEdit.mode,
+      drivetrainLossPct: lossPct,
+    };
+    let lutValid = true;
+    if (raw.lutEdit.mode === 'row-patch' && isPlainRecord(raw.lutEdit.rowEdits)) {
+      const re: Record<number, LutRowEdit> = Object.create(null);
+      for (const k of Object.keys(raw.lutEdit.rowEdits)) {
+        if (!Object.hasOwn(raw.lutEdit.rowEdits, k) || !/^\d+$/.test(k)) continue;
+        const item = raw.lutEdit.rowEdits[k];
+        if (!isPlainRecord(item)) continue;
+        const entry: LutRowEdit = {};
+        if (typeof item.x === 'string') entry.x = item.x;
+        if (typeof item.y === 'string') entry.y = item.y;
+        if (entry.x !== undefined || entry.y !== undefined) {
+          re[Number(k)] = entry;
+        }
+      }
+      le.rowEdits = re;
+    } else if (raw.lutEdit.mode === 'reconstruct') {
+      if (
+        !Array.isArray(raw.lutEdit.reconstructedRows) ||
+        raw.lutEdit.reconstructedRows.length > 5000
+      ) {
+        lutValid = false;
+      } else {
+        const rows: LutPointRaw[] = [];
+        for (const r of raw.lutEdit.reconstructedRows) {
+          if (!isPlainRecord(r) || typeof r.x !== 'string' || typeof r.y !== 'string') {
+            lutValid = false;
+            break;
+          }
+          rows.push({ x: r.x, y: r.y });
+        }
+        if (lutValid) le.reconstructedRows = rows;
+      }
+    }
+    if (lutValid) {
+      out.lutEdit = le;
+    }
+  }
+
+  return out;
+}
+
+function sanitizeStoredSnapshot(raw: unknown): StoredSnapshot | null {
+  if (!isPlainRecord(raw)) return null;
+  if (
+    raw.schemaVersion !== 1 ||
+    typeof raw.id !== 'string' ||
+    !raw.id ||
+    typeof raw.baseHash !== 'string' ||
+    typeof raw.name !== 'string' ||
+    typeof raw.memo !== 'string' ||
+    typeof raw.updatedAt !== 'string' ||
+    !isPlainRecord(raw.fileHashes)
+  ) {
+    return null;
+  }
+  const fileHashes: Record<string, string> = Object.create(null);
+  for (const k of Object.keys(raw.fileHashes)) {
+    if (!Object.hasOwn(raw.fileHashes, k) || DANGEROUS_KEYS.has(k)) continue;
+    const v = raw.fileHashes[k];
+    if (typeof v !== 'string') return null;
+    fileHashes[k] = v;
+  }
+  return {
+    schemaVersion: 1,
+    id: raw.id,
+    baseHash: raw.baseHash,
+    fileHashes,
+    name: raw.name,
+    memo: raw.memo,
+    updatedAt: raw.updatedAt,
+    filePatches: sanitizeRestoredFilePatches(raw.filePatches),
+  };
+}
+
+export function deserializeBaseRecord(rec: unknown): CarDataset | null {
+  if (!isPlainRecord(rec)) return null;
+  if (
+    (rec.sourceKind !== 'preset' && rec.sourceKind !== 'folder' && rec.sourceKind !== 'zip') ||
+    typeof rec.displayName !== 'string' ||
+    typeof rec.baseHash !== 'string' ||
+    !rec.baseHash ||
+    typeof rec.hasSiblingDataAcd !== 'boolean' ||
+    typeof rec.revision !== 'number' ||
+    !Number.isFinite(rec.revision) ||
+    !Array.isArray(rec.files) ||
+    !Array.isArray(rec.fileHashes)
+  ) {
+    return null;
+  }
+
   const files = new Map<string, DatasetFileEntry>();
   for (const f of rec.files) {
-    const bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
+    if (!isPlainRecord(f) || typeof f.normalizedPath !== 'string' || typeof f.originalPath !== 'string') {
+      return null;
+    }
+    const bytes = toUint8ArraySafe(f.bytes);
+    if (!bytes) return null;
     files.set(f.normalizedPath, {
       normalizedPath: f.normalizedPath,
       originalPath: f.originalPath,
       bytes,
     });
   }
+
+  const fileHashes = new Map<string, string>();
+  for (const pair of rec.fileHashes) {
+    if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || typeof pair[1] !== 'string') {
+      return null;
+    }
+    fileHashes.set(pair[0], pair[1]);
+  }
+
+  const loadWarnings: ValidationIssue[] = [];
+  if (Array.isArray(rec.loadWarnings)) {
+    for (const w of rec.loadWarnings) {
+      if (
+        isPlainRecord(w) &&
+        typeof w.id === 'string' &&
+        (w.severity === 'error' || w.severity === 'warning') &&
+        (w.origin === 'user-edit' || w.origin === 'base-data') &&
+        typeof w.file === 'string' &&
+        typeof w.messageJa === 'string'
+      ) {
+        loadWarnings.push(w as unknown as ValidationIssue);
+      }
+    }
+  }
+
   return {
     sourceKind: rec.sourceKind,
     displayName: rec.displayName,
     baseHash: rec.baseHash,
     files,
-    fileHashes: new Map(rec.fileHashes),
+    fileHashes,
     hasSiblingDataAcd: rec.hasSiblingDataAcd,
-    loadWarnings: rec.loadWarnings ?? [],
+    loadWarnings,
   };
 }
 
@@ -264,33 +501,50 @@ export async function loadPersistedState(db: IDBDatabase): Promise<LoadedDbState
   const metaStore = tx.objectStore(STORE_META);
   const snapStore = tx.objectStore(STORE_SNAPSHOTS);
 
-  const [baseRec, autoRec, snapshots] = await Promise.all([
+  const [metaRec, baseRec, autoRec, rawSnapshots] = await Promise.all([
+    idbReq<StoredMetaRecord | undefined>(metaStore.get('currentMeta')),
     idbReq<StoredBaseRecord | undefined>(metaStore.get('currentBase')),
     idbReq<StoredAutosaveRecord | undefined>(metaStore.get('currentAutosave')),
-    idbReq<StoredSnapshot[]>(snapStore.getAll()),
+    idbReq<unknown[]>(snapStore.getAll()),
   ]);
 
-  if (!baseRec) {
+  const snapshots: StoredSnapshot[] = [];
+  if (Array.isArray(rawSnapshots)) {
+    for (const rawSnap of rawSnapshots) {
+      const clean = sanitizeStoredSnapshot(rawSnap);
+      if (clean) snapshots.push(clean);
+    }
+  }
+
+  const dataset = baseRec ? deserializeBaseRecord(baseRec) : null;
+  if (!dataset || !baseRec) {
     return {
       dataset: null,
       filePatches: null,
       revision: 0,
       baseHash: null,
-      snapshots: snapshots ?? [],
+      snapshots,
     };
   }
 
-  const dataset = deserializeBaseRecord(baseRec);
   const matchingAutosave =
-    autoRec && autoRec.baseHash === baseRec.baseHash ? autoRec : undefined;
-  const revision = Math.max(baseRec.revision, matchingAutosave?.revision ?? 0);
+    isPlainRecord(autoRec) && autoRec.baseHash === dataset.baseHash ? autoRec : undefined;
+  const metaRev = isPlainRecord(metaRec) && typeof metaRec.revision === 'number' && Number.isFinite(metaRec.revision)
+    ? metaRec.revision
+    : 0;
+  const autoRev = matchingAutosave && typeof matchingAutosave.revision === 'number' && Number.isFinite(matchingAutosave.revision)
+    ? matchingAutosave.revision
+    : 0;
+  const revision = Math.max(metaRev, baseRec.revision, autoRev);
 
   return {
     dataset,
-    filePatches: matchingAutosave?.filePatches ?? { iniValues: Object.create(null) },
+    filePatches: matchingAutosave
+      ? sanitizeRestoredFilePatches(matchingAutosave.filePatches)
+      : { iniValues: Object.create(null) },
     revision,
-    baseHash: baseRec.baseHash,
-    snapshots: snapshots ?? [],
+    baseHash: dataset.baseHash,
+    snapshots,
   };
 }
 
@@ -318,28 +572,28 @@ export function saveBaseAndAutosaveAtomic(
     const store = tx.objectStore(STORE_META);
 
     let result: CasWriteResult | null = null;
-    const baseReq = store.get('currentBase') as IDBRequest<StoredBaseRecord | undefined>;
-    const autoReq = store.get('currentAutosave') as IDBRequest<StoredAutosaveRecord | undefined>;
-    let baseDone = false;
-    let autoDone = false;
-    let curBase: StoredBaseRecord | undefined;
-    let curAuto: StoredAutosaveRecord | undefined;
+    const metaReq = store.get('currentMeta') as IDBRequest<StoredMetaRecord | undefined>;
 
-    const proceed = () => {
-      if (!baseDone || !autoDone) return;
-      const remoteRev = Math.max(curBase?.revision ?? 0, curAuto?.revision ?? 0);
+    const applyWrite = (remoteRev: number, remoteBaseHash: string | null) => {
       if (expectedRevision !== null && remoteRev !== expectedRevision) {
         result = {
           ok: false,
-          conflictKind: curBase && curBase.baseHash !== dataset.baseHash ? 'base-replaced' : 'autosave',
+          conflictKind: remoteBaseHash && remoteBaseHash !== dataset.baseHash ? 'base-replaced' : 'autosave',
           remoteRevision: remoteRev,
-          remoteBaseHash: curBase?.baseHash ?? null,
+          remoteBaseHash,
         };
         return;
       }
 
       const nextRev = remoteRev + 1;
       const updatedAt = new Date().toISOString();
+      const metaRecord: StoredMetaRecord = {
+        key: 'currentMeta',
+        revision: nextRev,
+        baseHash: dataset.baseHash,
+        updatedAt,
+      };
+      store.put(metaRecord);
       store.put(serializeDatasetToRecord(dataset, nextRev, updatedAt));
       const autoRecord: StoredAutosaveRecord = {
         key: 'currentAutosave',
@@ -352,15 +606,43 @@ export function saveBaseAndAutosaveAtomic(
       result = { ok: true, revision: nextRev, updatedAt };
     };
 
-    baseReq.onsuccess = () => {
-      curBase = baseReq.result;
-      baseDone = true;
-      proceed();
-    };
-    autoReq.onsuccess = () => {
-      curAuto = autoReq.result;
-      autoDone = true;
-      proceed();
+    metaReq.onsuccess = () => {
+      const curMeta = metaReq.result;
+      if (
+        isPlainRecord(curMeta) &&
+        typeof curMeta.revision === 'number' &&
+        Number.isFinite(curMeta.revision) &&
+        typeof curMeta.baseHash === 'string' &&
+        curMeta.baseHash.length > 0
+      ) {
+        applyWrite(curMeta.revision, curMeta.baseHash);
+        return;
+      }
+
+      // Legacy fallback: DB without valid currentMeta record
+      const baseReq = store.get('currentBase') as IDBRequest<StoredBaseRecord | undefined>;
+      const autoReq = store.get('currentAutosave') as IDBRequest<StoredAutosaveRecord | undefined>;
+      let baseDone = false;
+      let autoDone = false;
+      let curBase: StoredBaseRecord | undefined;
+      let curAuto: StoredAutosaveRecord | undefined;
+
+      const proceedLegacy = () => {
+        if (!baseDone || !autoDone) return;
+        const remoteRev = Math.max(curBase?.revision ?? 0, curAuto?.revision ?? 0);
+        applyWrite(remoteRev, curBase?.baseHash ?? null);
+      };
+
+      baseReq.onsuccess = () => {
+        curBase = baseReq.result;
+        baseDone = true;
+        proceedLegacy();
+      };
+      autoReq.onsuccess = () => {
+        curAuto = autoReq.result;
+        autoDone = true;
+        proceedLegacy();
+      };
     };
 
     tx.oncomplete = () => {
@@ -373,7 +655,7 @@ export function saveBaseAndAutosaveAtomic(
 
 /**
  * CAS-protected autosave update. Verifies both `baseHash` match and `revision === expectedRevision`
- * inside a single readwrite transaction.
+ * inside a single readwrite transaction, using lightweight `currentMeta` when present.
  */
 export function saveAutosaveCas(
   db: IDBDatabase,
@@ -386,23 +668,15 @@ export function saveAutosaveCas(
     const store = tx.objectStore(STORE_META);
 
     let result: CasWriteResult | null = null;
-    const baseReq = store.get('currentBase') as IDBRequest<StoredBaseRecord | undefined>;
-    const autoReq = store.get('currentAutosave') as IDBRequest<StoredAutosaveRecord | undefined>;
-    let baseDone = false;
-    let autoDone = false;
-    let curBase: StoredBaseRecord | undefined;
-    let curAuto: StoredAutosaveRecord | undefined;
+    const metaReq = store.get('currentMeta') as IDBRequest<StoredMetaRecord | undefined>;
 
-    const proceed = () => {
-      if (!baseDone || !autoDone) return;
-      const remoteRev = Math.max(curBase?.revision ?? 0, curAuto?.revision ?? 0);
-
-      if (!curBase || curBase.baseHash !== baseHash) {
+    const applyWrite = (remoteRev: number, remoteBaseHash: string | null) => {
+      if (!remoteBaseHash || remoteBaseHash !== baseHash) {
         result = {
           ok: false,
           conflictKind: 'base-replaced',
           remoteRevision: remoteRev,
-          remoteBaseHash: curBase?.baseHash ?? null,
+          remoteBaseHash,
         };
         return;
       }
@@ -412,13 +686,20 @@ export function saveAutosaveCas(
           ok: false,
           conflictKind: 'autosave',
           remoteRevision: remoteRev,
-          remoteBaseHash: curBase.baseHash,
+          remoteBaseHash,
         };
         return;
       }
 
       const nextRev = expectedRevision + 1;
       const updatedAt = new Date().toISOString();
+      const metaRecord: StoredMetaRecord = {
+        key: 'currentMeta',
+        revision: nextRev,
+        baseHash,
+        updatedAt,
+      };
+      store.put(metaRecord);
       const autoRecord: StoredAutosaveRecord = {
         key: 'currentAutosave',
         revision: nextRev,
@@ -430,15 +711,43 @@ export function saveAutosaveCas(
       result = { ok: true, revision: nextRev, updatedAt };
     };
 
-    baseReq.onsuccess = () => {
-      curBase = baseReq.result;
-      baseDone = true;
-      proceed();
-    };
-    autoReq.onsuccess = () => {
-      curAuto = autoReq.result;
-      autoDone = true;
-      proceed();
+    metaReq.onsuccess = () => {
+      const curMeta = metaReq.result;
+      if (
+        isPlainRecord(curMeta) &&
+        typeof curMeta.revision === 'number' &&
+        Number.isFinite(curMeta.revision) &&
+        typeof curMeta.baseHash === 'string' &&
+        curMeta.baseHash.length > 0
+      ) {
+        applyWrite(curMeta.revision, curMeta.baseHash);
+        return;
+      }
+
+      // Legacy fallback: DB without valid currentMeta record
+      const baseReq = store.get('currentBase') as IDBRequest<StoredBaseRecord | undefined>;
+      const autoReq = store.get('currentAutosave') as IDBRequest<StoredAutosaveRecord | undefined>;
+      let baseDone = false;
+      let autoDone = false;
+      let curBase: StoredBaseRecord | undefined;
+      let curAuto: StoredAutosaveRecord | undefined;
+
+      const proceedLegacy = () => {
+        if (!baseDone || !autoDone) return;
+        const remoteRev = Math.max(curBase?.revision ?? 0, curAuto?.revision ?? 0);
+        applyWrite(remoteRev, curBase?.baseHash ?? null);
+      };
+
+      baseReq.onsuccess = () => {
+        curBase = baseReq.result;
+        baseDone = true;
+        proceedLegacy();
+      };
+      autoReq.onsuccess = () => {
+        curAuto = autoReq.result;
+        autoDone = true;
+        proceedLegacy();
+      };
     };
 
     tx.oncomplete = () => {

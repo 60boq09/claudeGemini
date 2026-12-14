@@ -55,7 +55,7 @@ export interface WorkspaceActions {
   loadFromZip: (blob: Blob, name?: string) => Promise<boolean>;
   loadFromFileList: (files: FileList | File[]) => Promise<boolean>;
   loadFromWebkitEntries: (entries: WebkitFileSystemEntry[]) => Promise<boolean>;
-  loadPreset: () => Promise<void>;
+  loadPreset: () => Promise<boolean>;
   enablePersistence: () => Promise<void>;
   disablePersistence: (discardStoredData: boolean) => Promise<void>;
   restorePausedData: () => Promise<void>;
@@ -107,6 +107,7 @@ export function WorkspaceProvider({
   const controllerRef = useRef<PersistenceController | null>(null);
 
   useEffect(() => {
+    const startupLoadGen = loadGenRef.current;
     const controller = new PersistenceController({
       ...persistenceOptions,
       host: {
@@ -114,6 +115,11 @@ export function WorkspaceProvider({
         getCurrentPatches: () => stateRef.current.filePatches,
         getCurrentSnapshots: () => stateRef.current.snapshots,
         getDirtySource: () => stateRef.current.dirtySource,
+        hasStartupUserActivity: () =>
+          stateRef.current.dirtySource === 'user' ||
+          hasAnyPatches(stateRef.current.filePatches) ||
+          stateRef.current.snapshots.length > 0 ||
+          loadGenRef.current !== startupLoadGen,
         getSyncConflict: () => stateRef.current.syncConflict,
         onModeChanged: (mode, hasPausedStorageData) => {
           dispatch({ type: 'SET_PERSISTENCE_STATE', mode, hasPausedStorageData });
@@ -186,36 +192,60 @@ export function WorkspaceProvider({
   }, [state.filePatches, state.persistenceMode, state.dirtySource, state.syncConflict]);
 
   // Derived selectors (memoized; no byte patching outside review tab!)
-  const validation = useMemo(
-    () =>
-      validateWorkspace({
+  const validation = useMemo<ValidationResult>(() => {
+    try {
+      return validateWorkspace({
         dataset: state.dataset,
         parsedInis: state.parsedInis,
         parsedLut: state.parsedLut,
         filePatches: state.filePatches,
-      }),
-    [state.dataset, state.parsedInis, state.parsedLut, state.filePatches]
-  );
+      });
+    } catch {
+      const errIssue = {
+        id: 'v-fallback-err',
+        severity: 'error' as const,
+        origin: 'user-edit' as const,
+        file: 'car.ini',
+        messageJa: '検証処理中に予期しないエラーが発生しました。入力値を確認してください。',
+      };
+      return {
+        issues: [errIssue],
+        hasBlockingErrors: true,
+        blockingErrors: [errIssue],
+        userWarnings: [],
+        baseWarnings: [],
+        externalLutChecks: [],
+      };
+    }
+  }, [state.dataset, state.parsedInis, state.parsedLut, state.filePatches]);
 
-  const setupCheck = useMemo(
-    () =>
-      runSetupConsistencyCheck({
+  const setupCheck = useMemo<SetupCheckResult>(() => {
+    try {
+      return runSetupConsistencyCheck({
         dataset: state.dataset,
         parsedInis: state.parsedInis,
         filePatches: state.filePatches,
-      }),
-    [state.dataset, state.parsedInis, state.filePatches]
-  );
+      });
+    } catch {
+      return {
+        hasSetupIni: false,
+        items: [],
+        notes: ['セットアップ整合性チェック中にエラーが発生しました。'],
+      };
+    }
+  }, [state.dataset, state.parsedInis, state.filePatches]);
 
-  const diffEntries = useMemo(
-    () =>
-      buildDiffEntries({
+  const diffEntries = useMemo<DiffEntry[]>(() => {
+    try {
+      return buildDiffEntries({
         parsedInis: state.parsedInis,
         parsedLut: state.parsedLut,
         filePatches: state.filePatches,
-      }),
-    [state.parsedInis, state.parsedLut, state.filePatches]
-  );
+      });
+    } catch {
+      return [];
+    }
+  }, [state.parsedInis, state.parsedLut, state.filePatches]);
 
   const hasChanges = useMemo(
     () => hasAnyPatches(state.filePatches),
@@ -333,9 +363,7 @@ export function WorkspaceProvider({
       loadFromWebkitEntries: (entries) =>
         runGuardedLoad((isCancelled) => loadDatasetFromWebkitEntries(entries, { isCancelled })),
 
-      loadPreset: async () => {
-        await runGuardedLoad(() => createPresetDataset());
-      },
+      loadPreset: () => runGuardedLoad(() => createPresetDataset()),
 
       enablePersistence: async () => {
         await controllerRef.current?.enablePersistence();

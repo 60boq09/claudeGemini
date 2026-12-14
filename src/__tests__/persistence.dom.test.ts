@@ -66,6 +66,7 @@ describe('persistence.dom.test.ts', () => {
     channelName: string;
     dataset: CarDataset;
     debounceMs?: number;
+    hasStartupUserActivity?: () => boolean;
   }): MockTabHarness {
     const harness: MockTabHarness = {
       controller: null as unknown as PersistenceController,
@@ -91,6 +92,7 @@ describe('persistence.dom.test.ts', () => {
         getCurrentPatches: () => harness.patches,
         getCurrentSnapshots: () => harness.snapshots,
         getDirtySource: () => harness.dirtySource,
+        hasStartupUserActivity: params.hasStartupUserActivity,
         getSyncConflict: () => harness.conflict,
         onModeChanged: (mode, hasPaused) => {
           harness.mode = mode;
@@ -384,5 +386,55 @@ describe('persistence.dom.test.ts', () => {
     await flushSyncAndIdb();
     expect(tabClean2.mode).toBe('on');
     expect(tabClean2.snapshots.map((s) => s.id)).toContain('snap-clean-2');
+  });
+
+  it('serializes queued flushAutosave before disablePersistence discard and protects startup user activity from overwrite', async () => {
+    const preset = await createPresetDataset();
+    const idb = new IDBFactory();
+    const storage = createMemoryStorage();
+    const tab = createTab({ idbFactory: idb, storage, channelName: 'ch-queue', dataset: preset });
+
+    await tab.controller.enablePersistence();
+    tab.patches = { iniValues: { 'car.ini': { BASIC: { TOTALMASS: '250' } } } };
+    tab.dirtySource = 'user';
+
+    const pFlush = tab.controller.flushAutosave();
+    const pDiscard = tab.controller.disablePersistence({ discardStoredData: true });
+    await Promise.all([pFlush, pDiscard]);
+    await flushSyncAndIdb();
+
+    expect(tab.mode).toBe('off');
+    expect(storage.getItem(PERSIST_MODE_STORAGE_KEY)).toBeNull();
+
+    // Seed DB so next startup has persisted state, then simulate startup with early user activity
+    const idb2 = new IDBFactory();
+    const storage2 = createMemoryStorage();
+    const seedTab = createTab({ idbFactory: idb2, storage: storage2, channelName: 'ch-startup-act', dataset: preset });
+    await seedTab.controller.enablePersistence();
+    seedTab.controller.dispose();
+
+    const sameVehicleTab = createTab({
+      idbFactory: idb2,
+      storage: storage2,
+      channelName: 'ch-startup-act',
+      dataset: preset,
+      hasStartupUserActivity: () => true,
+    });
+    sameVehicleTab.patches = { iniValues: { 'car.ini': { BASIC: { TOTALMASS: '240' } } } };
+    await sameVehicleTab.controller.initOnStartup();
+    expect(sameVehicleTab.restoredCount).toBe(0);
+    expect(sameVehicleTab.conflict?.kind).toBe('autosave');
+
+    const diffVehicleTab = createTab({
+      idbFactory: idb2,
+      storage: storage2,
+      channelName: 'ch-startup-act',
+      dataset: { ...preset, baseHash: 'e'.repeat(64) },
+      hasStartupUserActivity: () => true,
+    });
+    await diffVehicleTab.controller.initOnStartup();
+    expect(diffVehicleTab.restoredCount).toBe(0);
+    expect(diffVehicleTab.mode).toBe('off');
+    expect(diffVehicleTab.conflict?.kind).toBe('persist-on-mismatch');
   });
 });

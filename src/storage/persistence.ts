@@ -27,6 +27,7 @@ export interface PersistenceHostCallbacks {
   getCurrentPatches: () => FilePatches;
   getCurrentSnapshots?: () => StoredSnapshot[];
   getDirtySource: () => 'none' | 'user' | 'sync';
+  hasStartupUserActivity?: () => boolean;
   getSyncConflict: () => SyncConflictInfo | null;
   onModeChanged: (mode: PersistMode, hasPausedData: boolean) => void;
   onRestoredFromStorage: (restored: {
@@ -102,6 +103,16 @@ export class PersistenceController {
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private flushInFlight = false;
   private disposed = false;
+  private opQueue: Promise<void> = Promise.resolve();
+
+  private enqueueOp<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.opQueue.then(fn, fn);
+    this.opQueue = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }
 
   constructor(options: PersistenceControllerOptions) {
     this.idbFactory = options.idbFactory ?? globalThis.indexedDB;
@@ -298,7 +309,11 @@ export class PersistenceController {
    * 3. 'on' with saved base -> restores dataset, patches, snapshots, revision
    * 4. 'on' with empty DB / missing base (e.g. Safari ITP eviction) -> notifies user, seeds DB, activates ON
    */
-  async initOnStartup(): Promise<void> {
+  initOnStartup(): Promise<void> {
+    return this.enqueueOp(() => this.initOnStartupCore());
+  }
+
+  private async initOnStartupCore(): Promise<void> {
     if (this.disposed) return;
     const flag = getPersistedFlag(this.storage);
     if (flag === 'off') {
@@ -327,6 +342,33 @@ export class PersistenceController {
       const loaded = await loadPersistedState(db);
       if (this.disposed) return;
       if (loaded.dataset) {
+        if (this.host.hasStartupUserActivity?.()) {
+          const curHash = this.host.getCurrentDataset().baseHash;
+          const sameVehicle = loaded.dataset.baseHash === curHash;
+          this.localRevision = loaded.revision;
+          if (!sameVehicle) {
+            this.closeDbQuietly();
+          }
+          this.setMode(sameVehicle ? 'on' : 'off', false);
+          this.host.onSyncConflict(
+            sameVehicle
+              ? {
+                  kind: 'autosave',
+                  remoteRevision: loaded.revision,
+                  remoteBaseHash: loaded.dataset.baseHash,
+                  messageJa:
+                    '起動時のデータ復元が完了する前に編集が行われたため、自動復元を保留しました。「最新を読み直す」または「上書き保存」を選択してください。',
+                }
+              : {
+                  kind: 'persist-on-mismatch',
+                  remoteRevision: loaded.revision,
+                  remoteBaseHash: loaded.dataset.baseHash,
+                  messageJa:
+                    '起動時のデータ復元が完了する前に別の車両が読み込まれました。このタブの車両で上書きして保存を続けるか、保存を OFF のまま続行するかを選択してください。',
+                }
+          );
+          return;
+        }
         this.localRevision = loaded.revision;
         this.setMode('on', false);
         this.host.onRestoredFromStorage({
@@ -350,7 +392,11 @@ export class PersistenceController {
   /**
    * Enables browser persistence ON for the current tab's active dataset, patches, and in-memory snapshots.
    */
-  async enablePersistence(): Promise<void> {
+  enablePersistence(): Promise<void> {
+    return this.enqueueOp(() => this.enablePersistenceCore());
+  }
+
+  private async enablePersistenceCore(): Promise<void> {
     if (this.disposed) return;
     const prevFlag = getPersistedFlag(this.storage);
     if (!setPersistedFlag('on', this.storage)) {
@@ -452,7 +498,11 @@ export class PersistenceController {
   /**
    * Restores previously paused data from IndexedDB and turns persistence ON.
    */
-  async restorePausedData(): Promise<void> {
+  restorePausedData(): Promise<void> {
+    return this.enqueueOp(() => this.restorePausedDataCore());
+  }
+
+  private async restorePausedDataCore(): Promise<void> {
     if (this.disposed) return;
     const prevFlag = getPersistedFlag(this.storage);
     if (!setPersistedFlag('on', this.storage)) {
@@ -511,7 +561,14 @@ export class PersistenceController {
    * - discardStoredData === false: keep DB intact, set flag 'paused'
    * - discardStoredData === true: 4-step delete, broadcast STORAGE_DISCARDED (keeps memory edits!)
    */
-  async disablePersistence(options: { discardStoredData: boolean }): Promise<void> {
+  disablePersistence(options: { discardStoredData: boolean }): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    this.cancelPendingAutosave();
+    this.host.onSyncConflict(null);
+    return this.enqueueOp(() => this.disablePersistenceCore(options));
+  }
+
+  private async disablePersistenceCore(options: { discardStoredData: boolean }): Promise<void> {
     if (this.disposed) return;
     this.cancelPendingAutosave();
     this.host.onSyncConflict(null);
@@ -571,7 +628,14 @@ export class PersistenceController {
    * "このブラウザから全データを消去" button (FR-06-3 / AC-06-1):
    * 4-step delete + CLEAR_ALL broadcast + immediate reset of current tab to preset.
    */
-  async clearAllBrowserData(): Promise<void> {
+  clearAllBrowserData(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    this.cancelPendingAutosave();
+    this.host.onSyncConflict(null);
+    return this.enqueueOp(() => this.clearAllBrowserDataCore());
+  }
+
+  private async clearAllBrowserDataCore(): Promise<void> {
     if (this.disposed) return;
     this.cancelPendingAutosave();
     this.host.onSyncConflict(null);
@@ -613,7 +677,13 @@ export class PersistenceController {
   /**
    * Persists a newly loaded base dataset atomically (single TX base + autosave reset) with CAS revision check.
    */
-  async persistReplacedBase(dataset: CarDataset, filePatches: FilePatches): Promise<void> {
+  persistReplacedBase(dataset: CarDataset, filePatches: FilePatches): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    this.cancelPendingAutosave();
+    return this.enqueueOp(() => this.persistReplacedBaseCore(dataset, filePatches));
+  }
+
+  private async persistReplacedBaseCore(dataset: CarDataset, filePatches: FilePatches): Promise<void> {
     if (this.disposed || this.mode !== 'on') return;
     this.cancelPendingAutosave();
     try {
@@ -667,7 +737,11 @@ export class PersistenceController {
     this.notifyPending();
   }
 
-  async flushAutosave(): Promise<void> {
+  flushAutosave(): Promise<void> {
+    return this.enqueueOp(() => this.flushAutosaveCore());
+  }
+
+  private async flushAutosaveCore(): Promise<void> {
     if (this.disposed) return;
     if (this.mode !== 'on') return;
     if (this.host.getDirtySource() !== 'user') return;
@@ -684,7 +758,7 @@ export class PersistenceController {
     this.notifyPending();
     try {
       const { db } = await this.ensureOpenDb(true);
-      if (this.disposed) return;
+      if (this.disposed || this.mode !== 'on') return;
       const ds = this.host.getCurrentDataset();
       const patches = this.host.getCurrentPatches();
       const res = await saveAutosaveCas(db, ds.baseHash, patches, this.localRevision);
@@ -719,7 +793,13 @@ export class PersistenceController {
 
   // Conflict banner resolution actions (§5):
   // 1. Reload latest from DB (Part B Round 3 Must-A: preserve in-memory snapshots when tab was OFF)
-  async resolveConflictReloadLatest(): Promise<void> {
+  resolveConflictReloadLatest(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    this.cancelPendingAutosave();
+    return this.enqueueOp(() => this.resolveConflictReloadLatestCore());
+  }
+
+  private async resolveConflictReloadLatestCore(): Promise<void> {
     if (this.disposed) return;
     this.cancelPendingAutosave();
     const wasOn = this.mode === 'on';
@@ -749,7 +829,13 @@ export class PersistenceController {
   }
 
   // 2. Force overwrite DB with CAS verification against syncConflict.remoteRevision (Part B M3 & #4)
-  async resolveConflictForceOverwrite(): Promise<void> {
+  resolveConflictForceOverwrite(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    this.cancelPendingAutosave();
+    return this.enqueueOp(() => this.resolveConflictForceOverwriteCore());
+  }
+
+  private async resolveConflictForceOverwriteCore(): Promise<void> {
     if (this.disposed) return;
     this.cancelPendingAutosave();
     if (!setPersistedFlag('on', this.storage)) {
@@ -845,7 +931,11 @@ export class PersistenceController {
   }
 
   // Snapshot CRUD when persistence is ON (in memory when OFF)
-  async saveSnapshot(snapshot: StoredSnapshot): Promise<void> {
+  saveSnapshot(snapshot: StoredSnapshot): Promise<void> {
+    return this.enqueueOp(() => this.saveSnapshotCore(snapshot));
+  }
+
+  private async saveSnapshotCore(snapshot: StoredSnapshot): Promise<void> {
     if (this.disposed || this.mode !== 'on') return;
     try {
       const { db } = await this.ensureOpenDb(true);
@@ -857,7 +947,11 @@ export class PersistenceController {
     }
   }
 
-  async removeSnapshot(id: string): Promise<void> {
+  removeSnapshot(id: string): Promise<void> {
+    return this.enqueueOp(() => this.removeSnapshotCore(id));
+  }
+
+  private async removeSnapshotCore(id: string): Promise<void> {
     if (this.disposed || this.mode !== 'on') return;
     try {
       const { db } = await this.ensureOpenDb(true);
@@ -872,7 +966,11 @@ export class PersistenceController {
   /**
    * Exact implementation of Design §5 5-message × receiver-state matrix.
    */
-  private async handleSyncMessage(msg: TabSyncMessage): Promise<void> {
+  private handleSyncMessage(msg: TabSyncMessage): Promise<void> {
+    return this.enqueueOp(() => this.handleSyncMessageCore(msg));
+  }
+
+  private async handleSyncMessageCore(msg: TabSyncMessage): Promise<void> {
     if (this.disposed) return;
 
     switch (msg.type) {
