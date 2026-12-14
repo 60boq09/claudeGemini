@@ -9,6 +9,9 @@ import {
 } from '../../state/WorkspaceContext';
 import { ConfirmModal } from '../common/ConfirmModal';
 
+const MAX_RENDERED_ISSUES = 100;
+const MAX_RENDERED_DIFFS = 200;
+
 function triggerBlobDownload(bytes: Uint8Array, fileName: string, mime: string): void {
   const blob = new Blob(
     [bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer],
@@ -21,7 +24,7 @@ function triggerBlobDownload(bytes: Uint8Array, fileName: string, mime: string):
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function ReviewExportTab() {
@@ -32,6 +35,7 @@ export function ReviewExportTab() {
 
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccessName, setExportSuccessName] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [confirmWarningExport, setConfirmWarningExport] = useState(false);
   const [selectedPreviewFile, setSelectedPreviewFile] = useState<string>('car.ini');
@@ -43,6 +47,8 @@ export function ReviewExportTab() {
     validation.userWarnings.length + validation.baseWarnings.length + changedSetupItems.length;
 
   const executeDownloadZip = () => {
+    if (exporting) return;
+    setExporting(true);
     setExportError(null);
     setExportSuccessName(null);
     try {
@@ -55,6 +61,8 @@ export function ReviewExportTab() {
           ? `書き出し前自己検証または ZIP 生成でエラーが発生しました: ${err.message}`
           : 'ZIP 生成中に予期せぬエラーが発生しました。'
       );
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -273,11 +281,11 @@ export function ReviewExportTab() {
               <button
                 type="button"
                 data-testid="export-zip-button"
-                disabled={validation.hasBlockingErrors}
+                disabled={validation.hasBlockingErrors || exporting}
                 onClick={handleDownloadZip}
                 className="win-btn-primary min-h-[38px] px-5 text-sm"
               >
-                ZIP をダウンロード
+                {exporting ? 'ZIP 生成中...' : 'ZIP をダウンロード'}
               </button>
               {validation.hasBlockingErrors && (
                 <p className="text-xs font-bold text-[var(--win-danger)]">
@@ -286,7 +294,7 @@ export function ReviewExportTab() {
               )}
               {exportSuccessName && (
                 <p role="status" className="text-xs font-bold text-[var(--win-ok)]">
-                  {exportSuccessName} をダウンロードしました。
+                  {exportSuccessName} のダウンロードを開始しました。
                 </p>
               )}
               {exportError && (
@@ -368,7 +376,7 @@ export function ReviewExportTab() {
                 編集由来のエラー（書き出し前に修正が必要: {validation.blockingErrors.length} 件）
               </h3>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--win-text)]">
-                {validation.blockingErrors.map((e) => {
+                {validation.blockingErrors.slice(0, MAX_RENDERED_ISSUES).map((e) => {
                   const jumpTarget = resolveIssueTab(e);
                   return (
                     <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-2">
@@ -389,6 +397,11 @@ export function ReviewExportTab() {
                     </li>
                   );
                 })}
+                {validation.blockingErrors.length > MAX_RENDERED_ISSUES && (
+                  <li className="text-[var(--win-text-secondary)]">
+                    ...他 {validation.blockingErrors.length - MAX_RENDERED_ISSUES} 件を省略しています
+                  </li>
+                )}
               </ul>
             </div>
           )}
@@ -399,7 +412,7 @@ export function ReviewExportTab() {
                 編集項目に関する警告（確認のうえ書き出し可能: {validation.userWarnings.length} 件）
               </h3>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--win-text)]">
-                {validation.userWarnings.map((w) => {
+                {validation.userWarnings.slice(0, MAX_RENDERED_ISSUES).map((w) => {
                   const jumpTarget = resolveIssueTab(w);
                   return (
                     <li key={w.id} className="flex flex-wrap items-baseline justify-between gap-2">
@@ -419,6 +432,11 @@ export function ReviewExportTab() {
                     </li>
                   );
                 })}
+                {validation.userWarnings.length > MAX_RENDERED_ISSUES && (
+                  <li className="text-[var(--win-text-secondary)]">
+                    ...他 {validation.userWarnings.length - MAX_RENDERED_ISSUES} 件を省略しています
+                  </li>
+                )}
               </ul>
             </div>
           )}
@@ -429,12 +447,17 @@ export function ReviewExportTab() {
                 元データ由来の読込時警告（{validation.baseWarnings.length} 件・書き出しブロックなし）
               </summary>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--win-text-secondary)]">
-                {validation.baseWarnings.map((w) => (
+                {validation.baseWarnings.slice(0, MAX_RENDERED_ISSUES).map((w) => (
                   <li key={w.id}>
                     <code>{w.file}</code>
                     {w.section ? ` [${w.section}]` : ''}: {w.messageJa}
                   </li>
                 ))}
+                {validation.baseWarnings.length > MAX_RENDERED_ISSUES && (
+                  <li>
+                    ...他 {validation.baseWarnings.length - MAX_RENDERED_ISSUES} 件を省略しています
+                  </li>
+                )}
               </ul>
             </details>
           )}
@@ -538,7 +561,7 @@ export function ReviewExportTab() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--win-divider)]">
-                  {diffEntries.map((entry, idx) => {
+                  {diffEntries.slice(0, MAX_RENDERED_DIFFS).map((entry, idx) => {
                     if (entry.kind === 'ini-key') {
                       return (
                         <tr key={`${entry.file}-${entry.section}-${entry.key}-${idx}`}>
@@ -753,6 +776,16 @@ export function ReviewExportTab() {
                       </tr>
                     );
                   })}
+                  {diffEntries.length > MAX_RENDERED_DIFFS && (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-4 py-2 text-center text-xs text-[var(--win-text-secondary)]"
+                      >
+                        ...他 {diffEntries.length - MAX_RENDERED_DIFFS} 件を省略しています
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

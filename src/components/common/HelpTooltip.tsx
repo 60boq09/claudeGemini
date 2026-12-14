@@ -115,7 +115,7 @@ export function HelpTooltip({
     if (!isOpen) return;
 
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
+      if (ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229) {
         dismissAll();
       }
     };

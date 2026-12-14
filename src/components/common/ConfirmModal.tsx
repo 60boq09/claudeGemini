@@ -48,7 +48,7 @@ export function ConfirmModal({
     >
       <div
         ref={dialogRef}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
       >
         <div className="flex shrink-0 items-start justify-between gap-3 px-6 pt-5 pb-2">
           <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">

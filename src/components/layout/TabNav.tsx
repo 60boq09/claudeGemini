@@ -77,7 +77,7 @@ export function TabNav() {
 
   return (
     <aside className="shrink-0 border-b border-[var(--win-border)] bg-[var(--win-canvas)] md:w-60 md:border-b-0 md:border-r">
-      <nav aria-label="設定カテゴリ" className="p-2.5 md:sticky md:top-[53px] md:py-5 md:px-3">
+      <nav aria-label="設定カテゴリ" className="p-2.5 md:sticky md:top-[var(--app-header-height,53px)] md:py-5 md:px-3">
         <div
           ref={tablistRef}
           role="tablist"

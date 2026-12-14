@@ -1,19 +1,27 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { parsePastedLutTable, type TorqueImportUnit } from '../../core/lutPatcher';
 import type { LutPointRaw } from '../../core/types';
 import { useModalFocusTrap } from '../common/useModalFocusTrap';
 
+const MAX_PASTE_CHARS = 200_000;
+
 export interface LutPasteModalProps {
   open: boolean;
+  baseHash?: string;
   onClose: () => void;
   onApply: (rows: LutPointRaw[]) => void;
 }
 
-export function LutPasteModal({ open, onClose, onApply }: LutPasteModalProps) {
+export function LutPasteModal({ open, baseHash, onClose, onApply }: LutPasteModalProps) {
   const [rawText, setRawText] = useState('');
   const [unit, setUnit] = useState<TorqueImportUnit>('Nm');
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setRawText('');
+    setUnit('Nm');
+  }, [open, baseHash]);
 
   useModalFocusTrap({
     open,
@@ -23,6 +31,13 @@ export function LutPasteModal({ open, onClose, onApply }: LutPasteModalProps) {
 
   const parsed = useMemo(() => {
     if (!rawText.trim()) return null;
+    if (rawText.length > MAX_PASTE_CHARS) {
+      return {
+        ok: false as const,
+        errorLine: 1,
+        messageJa: `貼り付け文字数が上限（${MAX_PASTE_CHARS.toLocaleString('en-US')} 文字）を超えています。`,
+      };
+    }
     try {
       return parsePastedLutTable(rawText, unit);
     } catch {
@@ -45,7 +60,7 @@ export function LutPasteModal({ open, onClose, onApply }: LutPasteModalProps) {
     >
       <div
         ref={dialogRef}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
       >
         <div className="flex items-center justify-between border-b border-[var(--win-border)] px-6 py-4">
           <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
@@ -93,6 +108,8 @@ export function LutPasteModal({ open, onClose, onApply }: LutPasteModalProps) {
 
           <textarea
             rows={7}
+            aria-label="トルクカーブ表データの貼り付け欄"
+            maxLength={MAX_PASTE_CHARS}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder={'RPM\tTorque\n1000\t24.0\n2000\t32.5\n...'}

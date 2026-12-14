@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { parseStrictNumber } from '../../core/codec';
-import { inspectDrivetrainGears } from '../../core/iniPatcher';
-import { getLutEffectiveRows, getLutInputRows } from '../../core/lutPatcher';
+import { inspectDrivetrainGears, MAX_FORWARD_GEARS } from '../../core/iniPatcher';
+import { getLutEffectiveRows, getLutInputRows, isLutEditMatchingDocument } from '../../core/lutPatcher';
 import {
   calcPowerCurveSummary,
   calcPowerKw,
@@ -33,7 +33,8 @@ export function PowertrainTab() {
   const [lossInputError, setLossInputError] = useState<string | null>(null);
 
   const lut = state.parsedLut;
-  const lutEdit = state.filePatches.lutEdit;
+  const rawLutEdit = state.filePatches.lutEdit;
+  const lutEdit = isLutEditMatchingDocument(rawLutEdit, lut) ? rawLutEdit : undefined;
   const activeLossPct = lutEdit?.drivetrainLossPct ?? null;
 
   const inputRows = lut ? getLutInputRows(lut, lutEdit) : [];
@@ -85,8 +86,11 @@ export function PowertrainTab() {
           ? `COUNT (${gearInfo.baseCount}) を超える余剰ギア行が元ファイルに存在するため段数変更は無効です。`
           : null;
   const baseGearCount = gearInfo?.baseCount ?? 0;
-  const effectiveGearCount = state.filePatches.gearsOverride?.count ?? baseGearCount;
-  const maxAllowedGears = Math.max(8, baseGearCount);
+  const maxAllowedGears = Math.min(MAX_FORWARD_GEARS, Math.max(8, baseGearCount));
+  const effectiveGearCount = Math.min(
+    MAX_FORWARD_GEARS,
+    state.filePatches.gearsOverride?.count ?? baseGearCount
+  );
 
   const gearRatiosForChart: Array<{ gearNumber: number; ratio: number }> = [];
   for (let k = 1; k <= effectiveGearCount; k++) {
@@ -336,7 +340,7 @@ export function PowertrainTab() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--win-divider)]">
-                    {inputRows.map((row, idx) => {
+                    {inputRows.slice(0, 1000).map((row, idx) => {
                       const eff = effectiveRows[idx] ?? row;
                       const rpmNum = parseStrictNumber(eff.x);
                       const tqNum = parseStrictNumber(eff.y);
@@ -409,6 +413,16 @@ export function PowertrainTab() {
                         </tr>
                       );
                     })}
+                    {inputRows.length > 1000 && (
+                      <tr>
+                        <td
+                          colSpan={activeLossPct !== null ? 6 : 5}
+                          className="px-4 py-2 text-center text-xs text-[var(--win-text-secondary)]"
+                        >
+                          表示上限（1,000 行）を超えた残り {inputRows.length - 1000} 行の表表示を省略しています。
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -608,6 +622,7 @@ export function PowertrainTab() {
 
       <LutPasteModal
         open={pasteOpen}
+        baseHash={state.dataset.baseHash}
         onClose={() => setPasteOpen(false)}
         onApply={(rows) => {
           dispatch({ type: 'REPLACE_LUT_ROWS', rows });

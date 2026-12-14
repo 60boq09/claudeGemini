@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import {
   useWorkspaceDerived,
   useWorkspaceDispatch,
@@ -13,9 +14,29 @@ export function Header({ onOpenImport, onOpenSnapshots }: HeaderProps) {
   const state = useWorkspaceState();
   const derived = useWorkspaceDerived();
   const dispatch = useWorkspaceDispatch();
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--app-header-height', `${h}px`);
+      }
+    };
+    syncHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--win-border)] bg-[var(--win-canvas)]">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-30 border-b border-[var(--win-border)] bg-[var(--win-canvas)]"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5">
         {/* Left: Title & Loaded Vehicle Name */}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">

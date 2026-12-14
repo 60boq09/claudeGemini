@@ -267,6 +267,7 @@ export function ParamField({
                   id={inputId}
                   type="text"
                   inputMode={def.kind === 'string' ? 'text' : 'decimal'}
+                  maxLength={def.kind === 'string' ? 500 : 128}
                   spellCheck={def.kind === 'string' ? undefined : false}
                   value={draft}
                   aria-invalid={hasError ? 'true' : undefined}

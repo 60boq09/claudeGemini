@@ -3,6 +3,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { WishboneFrontViewSvg } from '../components/charts/WishboneFrontViewSvg';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { LutPasteModal } from '../components/modals/LutPasteModal';
 import { computeBaseHash, computeFileHash } from '../core/hash';
 import { createPresetDataset } from '../core/preset';
 import { createSnapshotExportJson, serializeSnapshotExportJson } from '../core/snapshot';
@@ -605,5 +607,95 @@ describe('uiAcceptance.test.tsx', () => {
     const savedMemoEl = screen.getByText(longMemo);
     expect(savedNameEl.className).toContain('[overflow-wrap:anywhere]');
     expect(savedMemoEl.className).toContain('[overflow-wrap:anywhere]');
+  });
+
+  it('recovers ErrorBoundary on retry, guards SnapshotModal IME Escape & sibling ConfirmModal, resets LutPasteModal, and locks ImportDropZone while loading', async () => {
+    // 1. ErrorBoundary recovery
+    let shouldThrow = true;
+    const MaybeThrow = () => {
+      if (shouldThrow) throw new Error('boom-render');
+      return <div>recovered-ok</div>;
+    };
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { unmount } = render(
+        <ErrorBoundary>
+          <MaybeThrow />
+        </ErrorBoundary>
+      );
+      expect(screen.getByRole('alert').textContent).toContain('boom-render');
+      shouldThrow = false;
+      fireEvent.click(screen.getByRole('button', { name: '再試行' }));
+      expect(screen.getByText('recovered-ok')).toBeTruthy();
+      unmount();
+    } finally {
+      errSpy.mockRestore();
+    }
+
+    // 2. LutPasteModal reset + max paste check + aria-label
+    const { rerender, unmount: unmountLut } = render(
+      <LutPasteModal open={true} baseHash="hash-a" onClose={() => {}} onApply={() => {}} />
+    );
+    const textarea = screen.getByRole('textbox', { name: /トルクカーブ/ });
+    fireEvent.change(textarea, { target: { value: '1'.repeat(200_001) } });
+    expect(screen.getByRole('alert').textContent).toContain('上限');
+    rerender(<LutPasteModal open={true} baseHash="hash-b" onClose={() => {}} onApply={() => {}} />);
+    expect((screen.getByRole('textbox', { name: /トルクカーブ/ }) as HTMLTextAreaElement).value).toBe('');
+    unmountLut();
+
+    // 3. SnapshotModal IME Escape + un-nested ConfirmModal + ImportDropZone in-flight lock
+    const preset = await createPresetDataset();
+    render(<App initialDataset={preset} persistenceOptions={makeIsolatedPersistOpts('planc-ui')} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'スナップショット' }));
+    const snapDialog = screen.getByRole('dialog');
+
+    fireEvent.keyDown(document, { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('dialog')).toBe(snapDialog);
+    fireEvent.keyDown(document, { key: 'Escape', keyCode: 229 });
+    expect(screen.getByRole('dialog')).toBe(snapDialog);
+
+    fireEvent.change(screen.getByPlaceholderText(/スナップショット名/), { target: { value: 'PlanCSnap' } });
+    fireEvent.click(screen.getByRole('button', { name: 'スナップショットを保存' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'PlanCSnap を削除' }));
+
+    const dialogs = screen.getAllByRole('dialog');
+    expect(dialogs).toHaveLength(2);
+    expect(dialogs[0].contains(dialogs[1])).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
+    fireEvent.click(within(snapDialog).getByRole('button', { name: '閉じる' }));
+
+    // 4. ImportDropZone locks close buttons and Escape while ZIP load is in flight
+    fireEvent.click(screen.getByRole('button', { name: '車両データ読込' }));
+    const importDialog = screen.getByRole('dialog');
+    let resolveArr!: (buf: ArrayBuffer) => void;
+    const deferredBuf = new Promise<ArrayBuffer>((res) => {
+      resolveArr = res;
+    });
+    const fakeZipFile = new File([new Uint8Array([0x50, 0x4b, 0x05, 0x06])], 'slow.zip', {
+      type: 'application/zip',
+    });
+    Object.defineProperty(fakeZipFile, 'arrayBuffer', {
+      value: () => deferredBuf,
+    });
+    Object.defineProperty(fakeZipFile, 'slice', {
+      value: () => ({ arrayBuffer: () => deferredBuf }),
+    });
+
+    const zipInput = screen.getByTestId('zip-file-input');
+    fireEvent.change(zipInput, { target: { files: [fakeZipFile] } });
+
+    await waitFor(() => {
+      const closeButtons = within(importDialog).getAllByRole('button', { name: '閉じる' }) as HTMLButtonElement[];
+      expect(closeButtons.every((b) => b.disabled)).toBe(true);
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBe(importDialog);
+
+    resolveArr(new ArrayBuffer(0));
+    await waitFor(() => {
+      const closeButtons = within(importDialog).getAllByRole('button', { name: '閉じる' }) as HTMLButtonElement[];
+      expect(closeButtons.every((b) => !b.disabled)).toBe(true);
+    });
   });
 });

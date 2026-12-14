@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPresetDataset } from './core/preset';
 import type { CarDataset } from './core/types';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ImportDropZone } from './components/common/ImportDropZone';
 import { Banners } from './components/layout/Banners';
 import { Header } from './components/layout/Header';
@@ -55,11 +56,16 @@ function WorkspaceShell() {
 
             <Banners onOpenImport={() => setImportOpen(true)} />
 
-            {state.activeTab === 'body' && <BodyTab />}
-            {state.activeTab === 'suspension' && <SuspensionTab />}
-            {state.activeTab === 'powertrain' && <PowertrainTab />}
-            {state.activeTab === 'tyreBrake' && <TyreBrakeTab />}
-            {state.activeTab === 'review' && <ReviewExportTab />}
+            <ErrorBoundary
+              resetKey={`${state.activeTab}:${state.dataset.baseHash}`}
+              fallbackTitle="このタブの表示中にエラーが発生しました"
+            >
+              {state.activeTab === 'body' && <BodyTab />}
+              {state.activeTab === 'suspension' && <SuspensionTab />}
+              {state.activeTab === 'powertrain' && <PowertrainTab />}
+              {state.activeTab === 'tyreBrake' && <TyreBrakeTab />}
+              {state.activeTab === 'review' && <ReviewExportTab />}
+            </ErrorBoundary>
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--win-border)] pt-4">
               <div>

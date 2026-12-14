@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import type { WebkitFileSystemEntry } from '../../core/archive';
 import {
   useWorkspaceActions,
@@ -32,10 +32,18 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const loadingRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      setPendingLoad(null);
+      setDragging(false);
+    }
+  }, [open]);
 
   useModalFocusTrap({
     open,
-    active: pendingLoad === null,
+    active: pendingLoad === null && !loading,
     dialogRef,
     onClose,
   });
@@ -43,9 +51,11 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   if (!open) return null;
 
   const executeLoad = async (task: PendingLoad) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     setLoading(true);
     try {
-      let ok = true;
+      let ok = false;
       if (task.kind === 'zip') {
         ok = await actions.loadFromZip(task.file, task.file.name);
       } else if (task.kind === 'fileList') {
@@ -53,17 +63,19 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
       } else if (task.kind === 'webkitEntries') {
         ok = await actions.loadFromWebkitEntries(task.entries);
       } else {
-        await actions.loadPreset();
+        ok = await actions.loadPreset();
       }
       if (ok) {
         onClose();
       }
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   };
 
   const requestLoad = (task: PendingLoad) => {
+    if (loading || loadingRef.current) return;
     if (derived.hasChanges) {
       setPendingLoad(task);
       return;
@@ -74,6 +86,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
   const handleDrop = (ev: DragEvent<HTMLDivElement>) => {
     ev.preventDefault();
     setDragging(false);
+    if (loading || loadingRef.current) return;
 
     const items = ev.dataTransfer?.items;
     if (items && items.length > 0) {
@@ -109,7 +122,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
       >
         <div
           ref={dialogRef}
-          className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
+          className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-md border border-[#d6d6d6] bg-[var(--win-surface)] shadow-md"
         >
           <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-3">
             <h2 id={titleId} className="text-base font-bold text-[var(--win-text)]">
@@ -117,6 +130,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
             </h2>
             <button
               type="button"
+              disabled={loading}
               onClick={onClose}
               className="win-btn-subtle inline-flex h-7 w-7 min-h-0 items-center justify-center p-0 text-base leading-none"
               aria-label="閉じる"
@@ -227,6 +241,7 @@ export function ImportDropZone({ open, onClose }: ImportDropZoneProps) {
             </button>
             <button
               type="button"
+              disabled={loading}
               onClick={onClose}
               className="win-btn-secondary px-4 text-sm"
             >

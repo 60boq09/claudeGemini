@@ -153,6 +153,7 @@ export function Vector3Field({ def }: Vector3FieldProps) {
                   <input
                     type="text"
                     inputMode="decimal"
+                    maxLength={128}
                     spellCheck={false}
                     aria-label={`${def.labelJa} ${axis.labelJa}`}
                     aria-invalid={hasError ? 'true' : undefined}
