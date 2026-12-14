@@ -12,6 +12,7 @@ import {
 import {
   BYTE_PATCH_PRIORITY,
   type ByteReplacement,
+  type DecodedTextFile,
   type GearsOverride,
   type IniFieldPatch,
   type IniKeySpan,
@@ -20,6 +21,23 @@ import {
   type IniSectionSpan,
   type IniVectorPartSpan,
 } from './types';
+
+export const MAX_FORWARD_GEARS = 16;
+export const MAX_EDITABLE_TEXT_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_EDITABLE_TEXT_LINES = 100_000;
+
+export function createUnsupportedDecodedText(): DecodedTextFile {
+  return {
+    encoding: 'unsupported',
+    hasBom: false,
+    isPureAscii: false,
+    contentByteOffset: 0,
+    text: '',
+    charToByte: new Int32Array([0]),
+    majorityEol: '\n',
+    hasTrailingNewline: false,
+  };
+}
 
 export class PatchVerificationError extends Error {
   constructor(message: string) {
@@ -99,6 +117,21 @@ function parseVector3Parts(
  * and exact byte spans for format-preserving patching.
  */
 export function parseIniBytes(fileName: string, bytes: Uint8Array): IniParsedDocument {
+  const emptyDoc = (decoded: DecodedTextFile): IniParsedDocument => ({
+    fileName,
+    decoded,
+    lines: [],
+    sections: [],
+    activeEntries: new Map(),
+    allEntriesInActiveSection: new Map(),
+    duplicateSections: [],
+    duplicateKeys: [],
+  });
+
+  if (bytes.length > MAX_EDITABLE_TEXT_BYTES) {
+    return emptyDoc(createUnsupportedDecodedText());
+  }
+
   const decoded = decodeTextFile(bytes);
   const lines: IniLineInfo[] = [];
   const sections: IniSectionSpan[] = [];
@@ -108,16 +141,7 @@ export function parseIniBytes(fileName: string, bytes: Uint8Array): IniParsedDoc
   const duplicateKeys: Array<{ section: string; key: string }> = [];
 
   if (decoded.encoding === 'unsupported') {
-    return {
-      fileName,
-      decoded,
-      lines,
-      sections,
-      activeEntries,
-      allEntriesInActiveSection,
-      duplicateSections,
-      duplicateKeys,
-    };
+    return emptyDoc(decoded);
   }
 
   const { text, charToByte } = decoded;
@@ -129,6 +153,9 @@ export function parseIniBytes(fileName: string, bytes: Uint8Array): IniParsedDoc
     // When file ends with '\n', do not emit a phantom trailing empty line
     if (lineStartChar === text.length && text.length > 0 && text.charCodeAt(text.length - 1) === 0x0a) {
       break;
+    }
+    if (lineIndex >= MAX_EDITABLE_TEXT_LINES) {
+      return emptyDoc(createUnsupportedDecodedText());
     }
 
     const lfIdx = text.indexOf('\n', lineStartChar);
@@ -277,7 +304,12 @@ export function inspectDrivetrainGears(doc: IniParsedDocument): GearSectionInspe
   }
   const countSpan = gearsMap.get('COUNT');
   const parsedCount = countSpan ? parseStrictNumber(countSpan.rawValue) : null;
-  if (parsedCount === null || !Number.isInteger(parsedCount) || parsedCount < 1) {
+  if (
+    parsedCount === null ||
+    !Number.isInteger(parsedCount) ||
+    parsedCount < 1 ||
+    parsedCount > MAX_FORWARD_GEARS
+  ) {
     return {
       hasCount: false,
       baseCount: 0,

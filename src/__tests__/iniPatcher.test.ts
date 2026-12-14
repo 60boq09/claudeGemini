@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_EDITABLE_TEXT_BYTES,
+  MAX_EDITABLE_TEXT_LINES,
+  MAX_FORWARD_GEARS,
   findIniCommentStart,
   inspectDrivetrainGears,
   parseIniBytes,
@@ -163,5 +166,20 @@ describe('iniPatcher.ts', () => {
     const gearRes = patchIniBytes(cp932GearBytes, dtDoc, undefined, { count: 2, addedGears: {} });
     verifyPatchedIni(cp932GearBytes, dtDoc, undefined, { count: 2, addedGears: {} }, gearRes);
     expect(new TextDecoder().decode(gearRes.bytes)).toBe('[GEARS]\r\nCOUNT=2\r\nGEAR_1=3.0\r\nGEAR_2=2.0\r\n');
+  });
+
+  it('rejects oversized/excessive-line INI files as unsupported and caps inspectDrivetrainGears by MAX_FORWARD_GEARS', () => {
+    const oversized = new Uint8Array(MAX_EDITABLE_TEXT_BYTES + 1);
+    oversized.fill(0x20);
+    expect(parseIniBytes('car.ini', oversized).decoded.encoding).toBe('unsupported');
+
+    const manyLines = enc.encode(`[BASIC]\nTOTALMASS=270\n${'\n'.repeat(MAX_EDITABLE_TEXT_LINES)}`);
+    expect(parseIniBytes('car.ini', manyLines).decoded.encoding).toBe('unsupported');
+
+    const hugeGears = parseIniBytes(
+      'drivetrain.ini',
+      enc.encode(`[GEARS]\nCOUNT=${MAX_FORWARD_GEARS + 1000}\nGEAR_1=3.0\n`)
+    );
+    expect(inspectDrivetrainGears(hugeGears).hasCount).toBe(false);
   });
 });

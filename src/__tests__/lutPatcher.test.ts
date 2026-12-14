@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseIniBytes } from '../core/iniPatcher';
+import { MAX_EDITABLE_TEXT_BYTES, MAX_EDITABLE_TEXT_LINES, parseIniBytes } from '../core/iniPatcher';
 import {
+  isLutEditMatchingDocument,
   normalizeLutEdit,
   parseLutBytes,
   parsePastedLutTable,
@@ -200,5 +201,19 @@ describe('lutPatcher.ts', () => {
     expect(res.reconstructed).toBe(false);
     expect(res.bytes).toEqual(raw);
     verifyPatchedLut(raw, doc, edit, res);
+  });
+
+  it('marks oversized/excessive-line LUT files unsupported and matches lutEdit filename safely', () => {
+    const oversized = new Uint8Array(MAX_EDITABLE_TEXT_BYTES + 1);
+    oversized.fill(0x31);
+    expect(parseLutBytes('power.lut', oversized).decoded.encoding).toBe('unsupported');
+
+    const manyLines = enc.encode('1000|20\n'.repeat(MAX_EDITABLE_TEXT_LINES + 1));
+    expect(parseLutBytes('power.lut', manyLines).decoded.encoding).toBe('unsupported');
+
+    const doc = parseLutBytes('power.lut', enc.encode('1000|20\n2000|30\n'));
+    expect(isLutEditMatchingDocument({ fileName: 'power.lut' }, doc)).toBe(true);
+    expect(isLutEditMatchingDocument({ fileName: 'other.lut' }, doc)).toBe(false);
+    expect(isLutEditMatchingDocument({ fileName: 'power.lut' }, null)).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import {
   parseStrictNumber,
   trimAcWhitespace,
 } from './codec';
-import { hasForbiddenIniValueChars, inspectDrivetrainGears } from './iniPatcher';
+import { hasForbiddenIniValueChars, inspectDrivetrainGears, MAX_FORWARD_GEARS } from './iniPatcher';
 import { normalizeLutEdit } from './lutPatcher';
 import { normalizeNfcPath, validateDataRelativePath } from './paths';
 import {
@@ -212,6 +212,7 @@ export interface SnapshotItemReport {
 
 export interface SnapshotEvaluation {
   snapshot: SnapshotExportJson;
+  evaluatedBaseHash: string;
   baseHashMatches: boolean;
   applicableItems: SnapshotItemReport[];
   inapplicableItems: SnapshotItemReport[];
@@ -434,7 +435,7 @@ export function parseAndEvaluateSnapshotJson(
         reasonJa: '現在のベース車両でギア段数変更がサポートされていません（drivetrain.ini 欠落・欠番・余剰ギアあり）。',
       });
     } else {
-      const maxAllowed = Math.max(8, gearStruct.baseCount);
+      const maxAllowed = Math.min(MAX_FORWARD_GEARS, Math.max(8, gearStruct.baseCount));
       if (countVal > maxAllowed) {
         inapplicableItems.push({
           target: 'drivetrain.ini [GEARS] COUNT',
@@ -1142,6 +1143,7 @@ export function parseAndEvaluateSnapshotJson(
     ok: true,
     evaluation: {
       snapshot: parsedSnapshot,
+      evaluatedBaseHash: current.dataset.baseHash,
       baseHashMatches: parsed.baseHash === current.dataset.baseHash,
       applicableItems,
       inapplicableItems,

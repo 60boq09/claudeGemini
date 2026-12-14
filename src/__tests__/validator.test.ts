@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_FORWARD_GEARS } from '../core/iniPatcher';
 import { computeBaseHash, computeFileHash } from '../core/hash';
 import { parseWorkspaceDocuments } from '../core/patchApplier';
 import { validateWorkspace } from '../core/validator';
@@ -322,5 +323,37 @@ describe('validator.ts', () => {
     expect(gear4Warn).toBeDefined();
     expect(gear4Warn?.messageJa).toContain('4 速ギア比 (GEAR_4)');
     expect(gear4Warn?.messageJa).not.toContain('GEAR_1');
+  });
+
+  it('caps duplicate key warnings per file, caps excessive gearsOverride COUNT, and errors on mismatched lutEdit fileName', async () => {
+    const raw = createAnonymizedFsaeFiles();
+    const dupLines = Array.from({ length: 50 }, (_, i) => `DUP_KEY=${i}`).join('\n');
+    raw.set('car.ini', new TextEncoder().encode(`[BASIC]\nTOTALMASS=270\n${dupLines}\n`));
+    const dataset = await buildDatasetFromMap(raw);
+    const docs = parseWorkspaceDocuments(dataset);
+
+    const res = validateWorkspace({
+      dataset,
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: {
+        iniValues: {},
+        gearsOverride: { count: 99999, addedGears: {} },
+        lutEdit: { fileName: 'other_nonexistent.lut', mode: 'row-patch', rowEdits: {} },
+      },
+    });
+
+    const dupWarnings = res.baseWarnings.filter((w) => w.file === 'car.ini' && w.key === 'DUP_KEY');
+    expect(dupWarnings).toHaveLength(20);
+    expect(
+      res.baseWarnings.some((w) => w.file === 'car.ini' && w.messageJa.includes('表示を省略しました'))
+    ).toBe(true);
+
+    const countErr = res.blockingErrors.find((e) => e.key === 'COUNT');
+    expect(countErr).toBeDefined();
+    expect(countErr?.messageJa).toContain(`1〜${Math.min(MAX_FORWARD_GEARS, 8)}`);
+
+    const lutMismatchErr = res.blockingErrors.find((e) => e.file === 'other_nonexistent.lut');
+    expect(lutMismatchErr).toBeDefined();
   });
 });

@@ -1,6 +1,15 @@
 import { countSignificantDecimals, formatDecimal, parseStrictNumber } from './codec';
 import type { IniFieldPatch, IniParsedDocument, LutPointRaw } from './types';
-import { getEffectiveIniRawValue } from './schema';
+import { getEffectiveIniRawValue, MAX_ABS_NUMERIC_VALUE } from './schema';
+
+function safeFormatDecimal(value: number, digits: number): string | null {
+  if (!Number.isFinite(value) || Math.abs(value) >= MAX_ABS_NUMERIC_VALUE) return null;
+  try {
+    return formatDecimal(value, digits);
+  } catch {
+    return null;
+  }
+}
 
 const LB_IN_TO_N_PER_MM = 4.4482216152605 / 25.4; // 0.1751268352464764
 const KW_PER_PS = 0.73549875;
@@ -235,16 +244,32 @@ export function calcAxleSuspensionMetrics(input: AxleSuspensionInput): AxleSuspe
     let heaveZetaBump: number | null = null;
     let heaveZetaRebound: number | null = null;
 
-    if (sprungMassKg !== null && kEff !== null && kEff > 0) {
+    if (sprungMassKg !== null && Number.isFinite(sprungMassKg) && sprungMassKg > 0 && kEff !== null && Number.isFinite(kEff) && kEff > 0) {
       freqSpringHz = calcNaturalFreqHz(kEff, sprungMassKg);
       if (tyreRateNPerM !== null && Number.isFinite(tyreRateNPerM) && tyreRateNPerM > 0) {
         freqRideHz = calcNaturalFreqHz(calcSeriesRate(kEff, tyreRateNPerM), sprungMassKg);
       }
       const cCritHeave = 2 * Math.sqrt(kEff * sprungMassKg);
-      if (dampBump !== null && heave.dampBump !== null) {
+      if (
+        dampBump !== null &&
+        heave.dampBump !== null &&
+        Number.isFinite(dampBump) &&
+        Number.isFinite(heave.dampBump) &&
+        dampBump >= 0 &&
+        heave.dampBump >= 0 &&
+        cCritHeave > 0
+      ) {
         heaveZetaBump = (dampBump + heave.dampBump / 2) / cCritHeave;
       }
-      if (dampRebound !== null && heave.dampRebound !== null) {
+      if (
+        dampRebound !== null &&
+        heave.dampRebound !== null &&
+        Number.isFinite(dampRebound) &&
+        Number.isFinite(heave.dampRebound) &&
+        dampRebound >= 0 &&
+        heave.dampRebound >= 0 &&
+        cCritHeave > 0
+      ) {
         heaveZetaRebound = (dampRebound + heave.dampRebound / 2) / cCritHeave;
       }
     }
@@ -483,15 +508,21 @@ export function computeSyncedGripValues(
   }
 
   const rep = selectRepresentativeGripKey(specs);
-  const repCurrentStr = formatDecimal(rep.origNum * multiplier, rep.digits);
-  const effectiveMult = Number(repCurrentStr) / rep.origNum;
+  const repCurrentStr = safeFormatDecimal(rep.origNum * multiplier, rep.digits);
+  if (repCurrentStr === null) return out;
+  const repCurrentNum = Number(repCurrentStr);
+  if (!Number.isFinite(repCurrentNum) || repCurrentNum <= 0) return out;
+  const effectiveMult = repCurrentNum / rep.origNum;
 
   for (const item of specs) {
     const targetStr =
       item.key === rep.key
         ? repCurrentStr
-        : formatDecimal(item.origNum * effectiveMult, item.digits);
-    const origFormatted = formatDecimal(item.origNum, item.digits);
+        : safeFormatDecimal(item.origNum * effectiveMult, item.digits);
+    const origFormatted = safeFormatDecimal(item.origNum, item.digits);
+    if (targetStr === null || origFormatted === null) {
+      return Object.create(null);
+    }
     out[item.key] = targetStr === origFormatted ? null : targetStr;
   }
 
@@ -514,24 +545,32 @@ export function deriveGripSyncState(specs: GripKeySpec[]): GripSyncState {
   }
 
   const rep = selectRepresentativeGripKey(specs);
-  const repCurrentRaw = rep.patchRaw ?? formatDecimal(rep.origNum, rep.digits);
+  const repOrigFormatted = safeFormatDecimal(rep.origNum, rep.digits);
+  const repCurrentRaw = rep.patchRaw ?? repOrigFormatted;
+  if (repCurrentRaw === null) {
+    return { status: 'diverged', keys };
+  }
   const repCurrentNum = parseStrictNumber(repCurrentRaw);
-  if (repCurrentNum === null || repCurrentNum <= 0) {
+  if (repCurrentNum === null || !Number.isFinite(repCurrentNum) || repCurrentNum <= 0) {
     return { status: 'diverged', keys };
   }
 
   const m = repCurrentNum / rep.origNum;
   for (const item of specs) {
-    const actualNorm = item.patchRaw ?? formatDecimal(item.origNum, item.digits);
+    const itemOrigFormatted = safeFormatDecimal(item.origNum, item.digits);
+    const actualNorm = item.patchRaw ?? itemOrigFormatted;
+    if (actualNorm === null) {
+      return { status: 'diverged', keys };
+    }
     // Validate actual is a strict number
     if (parseStrictNumber(actualNorm) === null) {
       return { status: 'diverged', keys };
     }
     const expected =
       item.key === rep.key
-        ? formatDecimal(repCurrentNum, item.digits)
-        : formatDecimal(item.origNum * m, item.digits);
-    if (expected !== actualNorm) {
+        ? safeFormatDecimal(repCurrentNum, item.digits)
+        : safeFormatDecimal(item.origNum * m, item.digits);
+    if (expected === null || expected !== actualNorm) {
       return { status: 'diverged', keys };
     }
   }

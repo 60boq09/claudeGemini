@@ -89,6 +89,14 @@ export function validateDataRelativePath(rawPath: string): PathValidationResult 
     if (seg.includes(':')) {
       return { ok: false, reason: `コロン(:)を含むファイル名は許可されていません: ${rawPath}` };
     }
+    if (seg.endsWith('.') || seg.endsWith(' ')) {
+      return { ok: false, reason: `末尾にピリオドまたは空白を含むファイル名は許可されていません: ${rawPath}` };
+    }
+    const dotIdx = seg.indexOf('.');
+    const stem = dotIdx === -1 ? seg : seg.slice(0, dotIdx);
+    if (WINDOWS_RESERVED_RE.test(stem)) {
+      return { ok: false, reason: `Windows の予約デバイス名を含むパスは許可されていません: ${rawPath}` };
+    }
   }
   return globalRes;
 }

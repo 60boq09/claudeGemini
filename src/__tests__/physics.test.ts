@@ -174,4 +174,32 @@ describe('physics.ts', () => {
       expect(formatDecimal(resetState.mult, 2)).toBe('1');
     }
   });
+
+  it('rejects negative heave/main dampers from computing heave zeta and guards grip sync against extreme numeric overflow', () => {
+    const metrics = calcAxleSuspensionMetrics({
+      totalMassKg: 280,
+      axleWeightRatio: 0.5,
+      hubMassKg: 15,
+      wheelSpringRateNPerM: 20000,
+      tyreRateNPerM: 100000,
+      dampBump: -50,
+      dampRebound: 1000,
+      heave: {
+        springRateNPerM: 10000,
+        dampBump: 500,
+        dampRebound: -20,
+      },
+    });
+    expect(metrics.heaveRef?.zetaBump).toBeNull();
+    expect(metrics.heaveRef?.zetaRebound).toBeNull();
+
+    const extremeSpecs: GripKeySpec[] = [
+      { key: 'DX_REF', origRaw: '1e24', origNum: 1e24, digits: 4, patchRaw: undefined },
+      { key: 'DX0', origRaw: '1e24', origNum: 1e24, digits: 4, patchRaw: undefined },
+    ];
+    expect(() => computeSyncedGripValues(extremeSpecs, 100)).not.toThrow();
+    expect(computeSyncedGripValues(extremeSpecs, 100)).toEqual({});
+    expect(() => deriveGripSyncState([{ ...extremeSpecs[0], patchRaw: '1e25' }])).not.toThrow();
+    expect(deriveGripSyncState([{ ...extremeSpecs[0], patchRaw: '1e25' }]).status).toBe('diverged');
+  });
 });

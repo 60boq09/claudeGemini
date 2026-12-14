@@ -1,12 +1,13 @@
 import { decodeTextFile, parseStrictNumber } from './codec';
-import { inspectDrivetrainGears } from './iniPatcher';
-import { getLutEffectiveRows } from './lutPatcher';
+import { inspectDrivetrainGears, MAX_FORWARD_GEARS } from './iniPatcher';
+import { getLutEffectiveRows, isLutEditMatchingDocument } from './lutPatcher';
 import { applyFilePatches } from './patchApplier';
 import {
   EDITABLE_INI_FILES,
   formatFileNumberForUi,
   getEffectiveIniRawValue,
   matchParamDefForTarget,
+  MAX_ABS_NUMERIC_VALUE,
 } from './schema';
 import type {
   CarDataset,
@@ -32,9 +33,13 @@ function formatValueForDiffDisplay(def: ParamDef | null, raw: string): string {
     return raw;
   }
   const num = parseStrictNumber(raw);
-  if (num === null) return raw;
-  const uiStr = formatFileNumberForUi(def, num, raw);
-  return def.unitUi ? `${uiStr} ${def.unitUi}` : uiStr;
+  if (num === null || !Number.isFinite(num) || Math.abs(num) >= MAX_ABS_NUMERIC_VALUE) return raw;
+  try {
+    const uiStr = formatFileNumberForUi(def, num, raw);
+    return def.unitUi ? `${uiStr} ${def.unitUi}` : uiStr;
+  } catch {
+    return raw;
+  }
 }
 
 /**
@@ -147,7 +152,8 @@ export function buildDiffEntries(params: {
           dtDoc.activeEntries.get('GEARS')?.get('COUNT');
         const anchorNoNewline = anchorSpan?.lineEol === null;
 
-        for (let k = struct.baseCount + 1; k <= count; k++) {
+        const cappedCount = Math.min(count, MAX_FORWARD_GEARS);
+        for (let k = struct.baseCount + 1; k <= cappedCount; k++) {
           entries.push({
             kind: 'gear-line',
             file: 'drivetrain.ini',
@@ -163,8 +169,8 @@ export function buildDiffEntries(params: {
   }
 
   // 3. LUT diffs
-  if (parsedLut && filePatches.lutEdit && filePatches.lutEdit.fileName === parsedLut.fileName) {
-    const lutEdit = filePatches.lutEdit;
+  if (parsedLut && isLutEditMatchingDocument(filePatches.lutEdit, parsedLut)) {
+    const lutEdit = filePatches.lutEdit!;
     const effectiveRows = getLutEffectiveRows(parsedLut, lutEdit);
 
     if (lutEdit.mode === 'reconstruct') {

@@ -1,6 +1,6 @@
 import { parseStrictNumber, trimAcWhitespace } from './codec';
-import { hasForbiddenIniValueChars, inspectDrivetrainGears } from './iniPatcher';
-import { getLutEffectiveRows, resolvePowerCurveFile } from './lutPatcher';
+import { hasForbiddenIniValueChars, inspectDrivetrainGears, MAX_FORWARD_GEARS } from './iniPatcher';
+import { getLutEffectiveRows, isLutEditMatchingDocument, resolvePowerCurveFile } from './lutPatcher';
 import {
   EDITABLE_INI_FILES,
   MAX_ABS_NUMERIC_VALUE,
@@ -162,6 +162,16 @@ export function checkExternalLutReferences(
   return results;
 }
 
+const MAX_DUPLICATE_WARNINGS_PER_FILE = 20;
+
+interface CachedBaseStructuralCheck {
+  parsedInis: Map<string, IniParsedDocument>;
+  structuralIssues: Array<Omit<ValidationIssue, 'id'>>;
+  externalLutChecks: ExternalLutCheckResult[];
+}
+
+const baseStructuralCache = new WeakMap<CarDataset, CachedBaseStructuralCheck>();
+
 export interface ValidationResult {
   issues: ValidationIssue[];
   /** True when at least one user-edit error exists (blocks ZIP export per AC-05-1) */
@@ -190,19 +200,103 @@ export function validateWorkspace(params: {
     issues.push(lw);
   }
 
-  // 1. Structural / load-time checks for editable INI files
+  // 1 & 2. Base structural checks (cached per dataset + parsedInis) & dynamic unsupported checks
+  let cachedBase = baseStructuralCache.get(dataset);
+  if (!cachedBase || cachedBase.parsedInis !== parsedInis) {
+    const structuralIssues: Array<Omit<ValidationIssue, 'id'>> = [];
+    for (const fileName of EDITABLE_INI_FILES) {
+      const doc = parsedInis.get(fileName);
+      if (!doc) {
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: fileName,
+          messageJa: `${fileName} が読み込んだデータ内に存在しません（該当項目は編集対象外となります）。`,
+        });
+        continue;
+      }
+      if (doc.decoded.encoding === 'unsupported') {
+        continue;
+      }
+      const dupSecs = doc.duplicateSections;
+      const secLimit = Math.min(dupSecs.length, MAX_DUPLICATE_WARNINGS_PER_FILE);
+      for (let i = 0; i < secLimit; i++) {
+        const dupSec = dupSecs[i];
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: fileName,
+          section: dupSec,
+          messageJa: `${fileName} に重複セクション [${dupSec}] が存在します。AC 仕様に合わせ後方のセクションを有効として扱います。`,
+        });
+      }
+      if (dupSecs.length > MAX_DUPLICATE_WARNINGS_PER_FILE) {
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: fileName,
+          messageJa: `${fileName} にほか ${dupSecs.length - MAX_DUPLICATE_WARNINGS_PER_FILE} 件の重複セクションが存在します（表示を省略しました）。`,
+        });
+      }
+
+      const dupKeys = doc.duplicateKeys;
+      const keyLimit = Math.min(dupKeys.length, MAX_DUPLICATE_WARNINGS_PER_FILE);
+      for (let i = 0; i < keyLimit; i++) {
+        const dupKey = dupKeys[i];
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: fileName,
+          section: dupKey.section,
+          key: dupKey.key,
+          messageJa: `${fileName} [${dupKey.section}] に重複キー ${dupKey.key} が存在します。後方の行を有効として扱います。`,
+        });
+      }
+      if (dupKeys.length > MAX_DUPLICATE_WARNINGS_PER_FILE) {
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: fileName,
+          messageJa: `${fileName} にほか ${dupKeys.length - MAX_DUPLICATE_WARNINGS_PER_FILE} 件の重複キーが存在します（表示を省略しました）。`,
+        });
+      }
+    }
+
+    const externalLutChecks = checkExternalLutReferences(dataset, parsedInis);
+    for (const ref of externalLutChecks) {
+      if (ref.resolvedPath === null) {
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: ref.sourceFile,
+          section: ref.sourceSection,
+          key: ref.sourceKey,
+          messageJa: `${ref.sourceFile} [${ref.sourceSection}] ${ref.sourceKey} が参照する外部ファイル "${ref.declaredRef}" がデータ内に見つかりません。`,
+        });
+      } else if (ref.caseMismatch) {
+        structuralIssues.push({
+          severity: 'warning',
+          origin: 'base-data',
+          file: ref.sourceFile,
+          section: ref.sourceSection,
+          key: ref.sourceKey,
+          messageJa: `${ref.sourceFile} [${ref.sourceSection}] ${ref.sourceKey} の参照名 "${ref.declaredRef}" と実ファイル名 "${ref.resolvedPath}" の大文字・小文字が一致していません。`,
+        });
+      }
+    }
+
+    cachedBase = { parsedInis, structuralIssues, externalLutChecks };
+    baseStructuralCache.set(dataset, cachedBase);
+  }
+
+  for (const item of cachedBase.structuralIssues) {
+    push(item);
+  }
+  const externalLutChecks = cachedBase.externalLutChecks;
+
   for (const fileName of EDITABLE_INI_FILES) {
     const doc = parsedInis.get(fileName);
-    if (!doc) {
-      push({
-        severity: 'warning',
-        origin: 'base-data',
-        file: fileName,
-        messageJa: `${fileName} が読み込んだデータ内に存在しません（該当項目は編集対象外となります）。`,
-      });
-      continue;
-    }
-    if (doc.decoded.encoding === 'unsupported') {
+    if (doc && doc.decoded.encoding === 'unsupported') {
       const hasEdits =
         Boolean(filePatches.iniValues[fileName]) &&
         Object.keys(filePatches.iniValues[fileName]).length > 0;
@@ -212,55 +306,11 @@ export function validateWorkspace(params: {
         file: fileName,
         messageJa: `${fileName} は未対応の文字コードまたはバイナリ形式のため編集できません（無編集のまま元バイト列を保持します）。`,
       });
-      continue;
-    }
-    for (const dupSec of doc.duplicateSections) {
-      push({
-        severity: 'warning',
-        origin: 'base-data',
-        file: fileName,
-        section: dupSec,
-        messageJa: `${fileName} に重複セクション [${dupSec}] が存在します。AC 仕様に合わせ後方のセクションを有効として扱います。`,
-      });
-    }
-    for (const dupKey of doc.duplicateKeys) {
-      push({
-        severity: 'warning',
-        origin: 'base-data',
-        file: fileName,
-        section: dupKey.section,
-        key: dupKey.key,
-        messageJa: `${fileName} [${dupKey.section}] に重複キー ${dupKey.key} が存在します。後方の行を有効として扱います。`,
-      });
-    }
-  }
-
-  // 2. External .lut reference checks (POWER_CURVE / WEAR_CURVE / PERFORMANCE_CURVE)
-  const externalLutChecks = checkExternalLutReferences(dataset, parsedInis);
-  for (const ref of externalLutChecks) {
-    if (ref.resolvedPath === null) {
-      push({
-        severity: 'warning',
-        origin: 'base-data',
-        file: ref.sourceFile,
-        section: ref.sourceSection,
-        key: ref.sourceKey,
-        messageJa: `${ref.sourceFile} [${ref.sourceSection}] ${ref.sourceKey} が参照する外部ファイル "${ref.declaredRef}" がデータ内に見つかりません。`,
-      });
-    } else if (ref.caseMismatch) {
-      push({
-        severity: 'warning',
-        origin: 'base-data',
-        file: ref.sourceFile,
-        section: ref.sourceSection,
-        key: ref.sourceKey,
-        messageJa: `${ref.sourceFile} [${ref.sourceSection}] ${ref.sourceKey} の参照名 "${ref.declaredRef}" と実ファイル名 "${ref.resolvedPath}" の大文字・小文字が一致していません。`,
-      });
     }
   }
 
   if (parsedLut && parsedLut.decoded.encoding === 'unsupported') {
-    const hasLutEdit = Boolean(filePatches.lutEdit);
+    const hasLutEdit = isLutEditMatchingDocument(filePatches.lutEdit, parsedLut);
     push({
       severity: hasLutEdit ? 'error' : 'warning',
       origin: hasLutEdit ? 'user-edit' : 'base-data',
@@ -586,7 +636,7 @@ export function validateWorkspace(params: {
       });
     } else if (gearStruct.baseCount !== null && filePatches.gearsOverride) {
       const { count, addedGears } = filePatches.gearsOverride;
-      const maxAllowed = Math.max(8, gearStruct.baseCount);
+      const maxAllowed = Math.min(MAX_FORWARD_GEARS, Math.max(8, gearStruct.baseCount));
       if (!Number.isInteger(count) || count < 1 || count > maxAllowed) {
         push({
           severity: 'error',
@@ -598,8 +648,9 @@ export function validateWorkspace(params: {
         });
       }
 
-      // Check unentered or invalid added gears
-      for (let k = gearStruct.baseCount + 1; k <= count; k++) {
+      // Check unentered or invalid added gears (bounded to maxAllowed)
+      const cappedCount = Math.min(count, maxAllowed);
+      for (let k = gearStruct.baseCount + 1; k <= cappedCount; k++) {
         const raw = addedGears[k];
         if (raw === undefined || trimAcWhitespace(raw) === '') {
           push({
@@ -752,8 +803,17 @@ export function validateWorkspace(params: {
   }
 
   // 6. LUT validations
-  if (parsedLut && parsedLut.decoded.encoding !== 'unsupported') {
-    const lutEdit = filePatches.lutEdit;
+  if (filePatches.lutEdit && !isLutEditMatchingDocument(filePatches.lutEdit, parsedLut)) {
+    push({
+      severity: 'error',
+      origin: 'user-edit',
+      file: filePatches.lutEdit.fileName,
+      messageJa: `トルクカーブ編集対象 "${filePatches.lutEdit.fileName}" が現在のデータ (${parsedLut?.fileName ?? 'なし'}) と一致しないため適用できません。`,
+    });
+  } else if (parsedLut && parsedLut.decoded.encoding !== 'unsupported') {
+    const lutEdit = isLutEditMatchingDocument(filePatches.lutEdit, parsedLut)
+      ? filePatches.lutEdit
+      : undefined;
     const isReconstruct = lutEdit?.mode === 'reconstruct';
     const hasAnyLutEdit = Boolean(lutEdit);
 

@@ -11,6 +11,7 @@ export const MAX_ARCHIVE_ENTRIES = 10_000;
 export const MAX_CD_BYTES = 16 * 1024 * 1024; // 16 MB
 export const MAX_DATA_FILES = 500;
 export const MAX_DATA_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB
+export const MAX_DATA_COMPRESSED_BYTES = 50 * 1024 * 1024; // 50 MB
 export const MAX_FOLDER_DEPTH = 16;
 
 const EOCD_SIG = 0x06054b50;

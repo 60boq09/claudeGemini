@@ -4,10 +4,13 @@ import {
   ArchiveError,
   buildExportZip,
   loadDatasetFromFolderTree,
+  loadDatasetFromWebkitEntries,
   loadDatasetFromZipBlob,
   type FolderTreeNode,
+  type WebkitFileSystemDirectoryEntry,
+  type WebkitFileSystemFileEntry,
 } from '../core/archive';
-import { parseZipCentralDirectory } from '../core/zipDirectory';
+import { MAX_ARCHIVE_ENTRIES, parseZipCentralDirectory } from '../core/zipDirectory';
 import { craftZipBytes } from './fixtures/zipCrafter';
 
 const enc = new TextEncoder();
@@ -209,5 +212,40 @@ describe('archive.ts', () => {
     await expect(
       loadDatasetFromZipBlob(toBlob(validZip), 'car.zip', { isCancelled: () => true })
     ).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
+  it('aborts early inside wrapWebkitEntry when directory entries exceed MAX_ARCHIVE_ENTRIES', async () => {
+    let batchCount = 0;
+    const makeFileEntry = (name: string): WebkitFileSystemFileEntry => ({
+      isFile: true,
+      isDirectory: false,
+      name,
+      file: (cb) => cb(new File([enc.encode('x')], name)),
+    });
+
+    const dataDir: WebkitFileSystemDirectoryEntry = {
+      isFile: false,
+      isDirectory: true,
+      name: 'data',
+      createReader: () => ({
+        readEntries: (cb) => {
+          batchCount += 1;
+          if (batchCount > 250) {
+            cb([]);
+            return;
+          }
+          const batch: WebkitFileSystemFileEntry[] = [];
+          for (let i = 0; i < 100; i++) {
+            batch.push(makeFileEntry(`file_${batchCount}_${i}.ini`));
+          }
+          cb(batch);
+        },
+      }),
+    };
+
+    await expect(loadDatasetFromWebkitEntries([dataDir])).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    });
+    expect(batchCount).toBeLessThanOrEqual(Math.ceil(MAX_ARCHIVE_ENTRIES / 100) + 1);
   });
 });

@@ -1,5 +1,6 @@
 import { parseIniBytes, patchIniBytes, verifyPatchedIni } from './iniPatcher';
 import {
+  isLutEditMatchingDocument,
   parseLutBytes,
   patchLutBytes,
   resolvePowerCurveFile,
@@ -97,8 +98,7 @@ export function applyFilePatches(
     const hasIniEdit = hasAnyIniPatches(iniSecMap);
     const gearsOverride =
       normPath === 'drivetrain.ini' ? filePatches.gearsOverride : undefined;
-    const isTargetLut =
-      filePatches.lutEdit !== undefined && filePatches.lutEdit.fileName === normPath;
+    const isTargetLut = isLutEditMatchingDocument(filePatches.lutEdit, normPath);
 
     if (hasIniEdit || gearsOverride) {
       const origDoc =

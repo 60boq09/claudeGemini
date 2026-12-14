@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDiffEntries, buildFilePreviews } from '../core/diff';
 import { computeBaseHash, computeFileHash } from '../core/hash';
+import { MAX_FORWARD_GEARS } from '../core/iniPatcher';
 import { parseWorkspaceDocuments } from '../core/patchApplier';
 import type { CarDataset, DatasetFileEntry, FilePatches } from '../core/types';
 import { buildAnonymizedFsaeFiles as createAnonymizedFsaeFiles } from './fixtures/anonymizedFsae';
@@ -129,5 +130,35 @@ describe('diff.ts', () => {
     const enginePreview = previews.find((p) => p.file === 'engine.ini');
     expect(enginePreview?.encoding).toBe('unsupported');
     expect(enginePreview?.previewText).toBeNull();
+  });
+
+  it('survives extreme numeric patches, bounds added gear loop to MAX_FORWARD_GEARS, and ignores mismatched lutEdit', async () => {
+    const raw = createAnonymizedFsaeFiles();
+    const dataset = await buildDataset(raw);
+    const docs = parseWorkspaceDocuments(dataset);
+
+    const entries = buildDiffEntries({
+      parsedInis: docs.parsedInis,
+      parsedLut: docs.parsedLut,
+      filePatches: {
+        iniValues: {
+          'car.ini': { BASIC: { TOTALMASS: '1e30' } },
+        },
+        gearsOverride: { count: 99999, addedGears: {} },
+        lutEdit: {
+          fileName: 'wrong_curve.lut',
+          mode: 'row-patch',
+          rowEdits: { 0: { y: '50' } },
+          drivetrainLossPct: null,
+        },
+      },
+    });
+
+    const massDiff = entries.find((e) => e.kind === 'ini-key' && e.key === 'TOTALMASS');
+    expect(massDiff).toBeDefined();
+
+    const gearLineDiffs = entries.filter((e) => e.kind === 'gear-line');
+    expect(gearLineDiffs.length).toBeLessThanOrEqual(MAX_FORWARD_GEARS);
+    expect(entries.some((e) => e.kind.startsWith('lut-'))).toBe(false);
   });
 });

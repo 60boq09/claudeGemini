@@ -68,4 +68,14 @@ describe('paths.ts', () => {
     const zipName = buildDownloadZipFilename('Sample Car', new Date(2026, 11, 2, 5, 9));
     expect(zipName).toBe('Sample Car_20261202_0509.zip');
   });
+
+  it('rejects Windows reserved names and trailing dots or spaces in validateDataRelativePath', () => {
+    expect(validateDataRelativePath('CON').ok).toBe(false);
+    expect(validateDataRelativePath('nul.ini').ok).toBe(false);
+    expect(validateDataRelativePath('sub/COM1.lut').ok).toBe(false);
+    expect(validateDataRelativePath('LPT9').ok).toBe(false);
+    expect(validateDataRelativePath('car.ini.').ok).toBe(false);
+    expect(validateDataRelativePath('car.ini ').ok).toBe(false);
+    expect(validateDataRelativePath('sub /car.ini').ok).toBe(false);
+  });
 });

@@ -13,6 +13,7 @@ import type {
 import {
   ArchiveError,
   MAX_ARCHIVE_ENTRIES,
+  MAX_DATA_COMPRESSED_BYTES,
   MAX_DATA_TOTAL_BYTES,
   MAX_FOLDER_DEPTH,
   crc32,
@@ -100,6 +101,17 @@ export async function loadDatasetFromZipBlob(
     localHeaderOffset: number;
     dataOffset: number;
     physicalEnd: number;
+  }
+
+  let totalSelectedCompressedBytes = 0;
+  for (const item of selection.selected) {
+    totalSelectedCompressedBytes += item.payload.compressedSize;
+    if (totalSelectedCompressedBytes > MAX_DATA_COMPRESSED_BYTES) {
+      throw new ArchiveError(
+        'LIMIT_EXCEEDED',
+        `data/ 内の圧縮サイズ合計が上限 (${Math.floor(MAX_DATA_COMPRESSED_BYTES / (1024 * 1024))} MB) を超えています`,
+      );
+    }
   }
 
   const targets: VerifiedExtractTarget[] = [];
@@ -697,7 +709,17 @@ export interface WebkitFileSystemDirectoryEntry extends WebkitFileSystemEntry {
  * until an empty batch is returned (Chrome caps each batch at 100 entries) and never calling
  * `fileEntry.file()` until the entry is selected inside `data/`.
  */
-export function wrapWebkitEntry(entry: WebkitFileSystemEntry): FolderTreeNode {
+export function wrapWebkitEntry(
+  entry: WebkitFileSystemEntry,
+  budget: { count: number } = { count: 0 },
+): FolderTreeNode {
+  budget.count += 1;
+  if (budget.count > MAX_ARCHIVE_ENTRIES) {
+    throw new ArchiveError(
+      'LIMIT_EXCEEDED',
+      `エントリ数が上限 (${MAX_ARCHIVE_ENTRIES}) を超えています`,
+    );
+  }
   if (entry.isFile) {
     const fileEntry = entry as WebkitFileSystemFileEntry;
     let cachedFile: File | null = null;
@@ -739,7 +761,7 @@ export function wrapWebkitEntry(entry: WebkitFileSystemEntry): FolderTreeNode {
         });
         if (batch.length === 0) break;
         for (const child of batch) {
-          all.push(wrapWebkitEntry(child));
+          all.push(wrapWebkitEntry(child, budget));
         }
       }
       return all;
@@ -761,7 +783,8 @@ export async function loadDatasetFromWebkitEntries(
     });
     return loadDatasetFromZipBlob(zipFile, zipFile.name, options);
   }
-  const nodes = entries.map(wrapWebkitEntry);
+  const budget = { count: 0 };
+  const nodes = entries.map((entry) => wrapWebkitEntry(entry, budget));
   return loadDatasetFromFolderTree(nodes, entries[0]?.name || 'data', options);
 }
 

@@ -9,7 +9,13 @@ import {
   trimAcWhitespace,
   trimAcWhitespaceBounds,
 } from './codec';
-import { findIniCommentStart, PatchVerificationError } from './iniPatcher';
+import {
+  createUnsupportedDecodedText,
+  findIniCommentStart,
+  MAX_EDITABLE_TEXT_BYTES,
+  MAX_EDITABLE_TEXT_LINES,
+  PatchVerificationError,
+} from './iniPatcher';
 import {
   BYTE_PATCH_PRIORITY,
   type ByteReplacement,
@@ -25,6 +31,15 @@ export interface PowerCurveResolution {
   expectedName: string;
   resolvedPath: string | null;
   caseMismatch: boolean;
+}
+
+export function isLutEditMatchingDocument(
+  lutEdit: Pick<LutEditPatch, 'fileName'> | undefined,
+  target: string | Pick<LutParsedDocument, 'fileName'> | null | undefined,
+): boolean {
+  if (!lutEdit || !target) return false;
+  const targetName = typeof target === 'string' ? target : target.fileName;
+  return lutEdit.fileName === targetName;
 }
 
 /**
@@ -59,20 +74,26 @@ export function resolvePowerCurveFile(
  * - Tracks preamble, postamble, majority delimiter style, and inter-row/inline comments
  */
 export function parseLutBytes(fileName: string, bytes: Uint8Array): LutParsedDocument {
+  const emptyDoc = (decoded: LutParsedDocument['decoded']): LutParsedDocument => ({
+    fileName,
+    decoded,
+    preambleByteEnd: bytes.length,
+    postambleByteStart: bytes.length,
+    delimiterStyle: '|',
+    rows: [],
+    interRowCommentCount: 0,
+    inlineCommentCount: 0,
+    interRowBlankCount: 0,
+    malformedLines: [],
+  });
+
+  if (bytes.length > MAX_EDITABLE_TEXT_BYTES) {
+    return emptyDoc(createUnsupportedDecodedText());
+  }
+
   const decoded = decodeTextFile(bytes);
   if (decoded.encoding === 'unsupported') {
-    return {
-      fileName,
-      decoded,
-      preambleByteEnd: bytes.length,
-      postambleByteStart: bytes.length,
-      delimiterStyle: '|',
-      rows: [],
-      interRowCommentCount: 0,
-      inlineCommentCount: 0,
-      interRowBlankCount: 0,
-      malformedLines: [],
-    };
+    return emptyDoc(decoded);
   }
 
   const { text, charToByte } = decoded;
@@ -94,6 +115,9 @@ export function parseLutBytes(fileName: string, bytes: Uint8Array): LutParsedDoc
   while (lineStartChar <= text.length) {
     if (lineStartChar === text.length && text.length > 0 && text.charCodeAt(text.length - 1) === 0x0a) {
       break;
+    }
+    if (lineIndex >= MAX_EDITABLE_TEXT_LINES) {
+      return emptyDoc(createUnsupportedDecodedText());
     }
 
     const lfIdx = text.indexOf('\n', lineStartChar);
